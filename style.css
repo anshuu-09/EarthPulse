@@ -1,0 +1,957 @@
+
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+
+/* =====================================
+   EARTHPULSE - DESIGN SYSTEM
+===================================== */
+
+:root {
+    --bg: #05090e;
+    --panel: rgba(13, 23, 32, 0.88);
+    --panel-light: #111e26;
+    --border: rgba(145, 190, 205, 0.14);
+    --green: #64f5b1;
+    --cyan: #55d9ef;
+    --muted: #82949f;
+    --white: #f2f8fb;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--white);
+    font-family: 'DM Sans', sans-serif;
+    overflow-x: hidden;
+}
+
+.space-background {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: -1;
+    background:
+        radial-gradient(
+            ellipse at 50% 40%,
+            rgba(20, 82, 103, 0.17),
+            transparent 50%
+        ),
+        radial-gradient(
+            ellipse at 90% 5%,
+            rgba(34, 110, 86, 0.10),
+            transparent 35%
+        ),
+        #05090e;
+}
+
+/* =====================================
+   NAVIGATION
+===================================== */
+
+.navbar {
+    height: 76px;
+    padding: 0 7%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    background: rgba(5, 9, 14, 0.85);
+}
+
+.logo {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: 2px;
+}
+
+.logo-icon {
+    color: var(--green);
+    margin-right: 8px;
+}
+
+.nav-center {
+    color: var(--muted);
+    font-size: 9px;
+    letter-spacing: 3px;
+}
+
+.live-status {
+    color: var(--green);
+    font-size: 10px;
+    letter-spacing: 1px;
+}
+
+.status-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    background: var(--green);
+    border-radius: 50%;
+    box-shadow: 0 0 12px var(--green);
+    margin-right: 8px;
+}
+
+/* =====================================
+   MAIN CONTENT
+===================================== */
+
+.main-container {
+    width: min(1350px, 90%);
+    margin: auto;
+}
+
+.hero-heading {
+    padding: 65px 0 25px;
+}
+
+.eyebrow {
+    color: var(--green);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    margin-bottom: 14px;
+}
+
+.hero-heading h1 {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: clamp(34px, 5vw, 57px);
+    letter-spacing: -2px;
+}
+
+.hero-heading h1 span {
+    color: var(--green);
+}
+
+.hero-description {
+    color: var(--muted);
+    margin-top: 12px;
+    font-size: 14px;
+}
+
+/* =====================================
+   CITY SEARCH
+===================================== */
+
+.search-section {
+    margin: 25px 0 35px;
+}
+
+.search-box {
+    max-width: 600px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 7px 8px 7px 18px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    transition: border-color 0.25s;
+}
+
+.search-box:focus-within {
+    border-color: var(--cyan);
+}
+
+.search-box > span {
+    color: var(--green);
+    font-size: 25px;
+}
+
+.search-box input {
+    flex: 1;
+    min-width: 0;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: white;
+    padding: 12px 0;
+    font-size: 13px;
+}
+
+.search-box input::placeholder {
+    color: var(--muted);
+}
+
+.search-box button {
+    background: var(--green);
+    color: #06140e;
+    border: none;
+    padding: 13px 19px;
+    border-radius: 8px;
+    font-weight: 700;
+    font-size: 10px;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.search-box button:hover {
+    box-shadow: 0 0 20px rgba(100, 245, 177, 0.3);
+    transform: translateY(-2px);
+}
+
+/* =====================================
+   EARTH AND ENVIRONMENT LAYOUT
+===================================== */
+
+.earth-layout {
+    display: grid;
+    grid-template-columns:
+        minmax(0, 1.65fr)
+        minmax(280px, 0.75fr);
+    gap: 20px;
+    align-items: stretch;
+}
+
+.globe-panel,
+.environment-panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    position: relative;
+    overflow: hidden;
+}
+
+.globe-panel {
+    min-height: 680px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background:
+        radial-gradient(
+            circle at 50% 48%,
+            rgba(21, 94, 116, 0.18),
+            transparent 58%
+        ),
+        rgba(8, 16, 24, 0.8);
+}
+
+.globe-label {
+    position: absolute;
+    top: 23px;
+    left: 25px;
+    z-index: 2;
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--muted);
+}
+
+/* =====================================
+   CESIUMJS SATELLITE GLOBE
+===================================== */
+
+#globeViz {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 640px;
+    min-width: 0;
+    overflow: hidden;
+    background: #05090e;
+}
+
+#globeViz .cesium-viewer,
+#globeViz .cesium-viewer-cesiumWidgetContainer,
+#globeViz .cesium-widget,
+#globeViz .cesium-widget canvas {
+    position: absolute;
+    inset: 0;
+    width: 100% !important;
+    height: 100% !important;
+}
+
+#globeViz .cesium-viewer {
+    overflow: hidden;
+}
+
+#globeViz .cesium-widget {
+    background: #05090e;
+}
+
+#globeViz .cesium-widget canvas {
+    display: block;
+    cursor: grab;
+    outline: none;
+}
+
+#globeViz .cesium-widget canvas:active {
+    cursor: grabbing;
+}
+
+#globeViz .cesium-viewer-bottom {
+    left: auto;
+    right: 8px;
+    bottom: 5px;
+    max-width: 70%;
+    text-align: right;
+    z-index: 5;
+}
+
+#globeViz .cesium-widget-credits {
+    color: #e3edf2;
+    font-size: 10px;
+    text-shadow: 0 1px 3px #000;
+}
+
+#globeViz .cesium-credit-logoContainer img {
+    max-height: 18px;
+}
+
+.globe-instruction,
+.globe-coordinates {
+    position: absolute;
+    bottom: 22px;
+    color: #647983;
+    font-size: 9px;
+    letter-spacing: 1.5px;
+    z-index: 6;
+}
+
+.globe-instruction {
+    left: 25px;
+}
+
+.globe-coordinates {
+    right: 25px;
+}
+
+/* =====================================
+   ENVIRONMENT PANEL
+===================================== */
+
+.environment-panel {
+    padding: 26px;
+}
+
+.panel-heading h2 {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 25px;
+}
+
+.location-info {
+    padding: 25px 0;
+    margin-top: 20px;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+}
+
+.location-info span,
+.metric-top span,
+.small-metric span {
+    color: var(--muted);
+    font-size: 9px;
+    letter-spacing: 1.5px;
+}
+
+.location-info h3 {
+    margin-top: 9px;
+    font-size: 19px;
+}
+
+.metric-card,
+.aqi-card {
+    margin-top: 18px;
+    padding: 19px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.025);
+    transition: 0.25s;
+}
+
+.metric-card:hover,
+.aqi-card:hover,
+.small-metric:hover {
+    border-color: rgba(85, 217, 239, 0.4);
+}
+
+.metric-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.metric-card h2 {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 42px;
+    margin-top: 12px;
+}
+
+.metric-card p,
+.aqi-card p {
+    color: var(--muted);
+    font-size: 11px;
+    margin-top: 5px;
+}
+
+.metric-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 12px;
+}
+
+.small-metric {
+    background: rgba(255, 255, 255, 0.025);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 17px;
+    transition: 0.25s;
+}
+
+.small-metric h3 {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 22px;
+    margin-top: 12px;
+}
+
+.aqi-card h2 {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 34px;
+    color: var(--green);
+    margin-top: 10px;
+}
+
+/* =====================================
+   7-DAY WEATHER FORECAST
+===================================== */
+
+.forecast-section {
+    width: 100%;
+    margin: 45px 0;
+    padding: 35px;
+    background:
+        radial-gradient(
+            circle at 50% 0%,
+            rgba(85, 217, 239, 0.07),
+            transparent 65%
+        ),
+        rgba(13, 23, 32, 0.92);
+    border: 1px solid rgba(85, 217, 239, 0.16);
+    border-radius: 22px;
+    box-shadow: 0 15px 50px rgba(0, 0, 0, 0.2);
+}
+
+.forecast-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 32px;
+}
+
+.forecast-heading h2 {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 32px;
+    letter-spacing: -1px;
+}
+
+.forecast-location {
+    color: var(--green);
+    font-size: 10px;
+    letter-spacing: 1.5px;
+}
+
+.forecast-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 15px;
+    width: 100%;
+}
+
+.forecast-card {
+    min-width: 0;
+    min-height: 245px;
+    padding: 24px 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background: linear-gradient(
+        160deg,
+        rgba(25, 42, 53, 0.85),
+        rgba(12, 22, 30, 0.95)
+    );
+    border: 1px solid rgba(145, 190, 205, 0.13);
+    border-radius: 17px;
+    transition: all 0.3s ease;
+}
+
+.forecast-card:hover {
+    transform: translateY(-7px);
+    border-color: var(--cyan);
+    box-shadow: 0 10px 30px rgba(85, 217, 239, 0.10);
+}
+
+.forecast-day {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+.forecast-icon {
+    font-size: 38px;
+    margin: 22px 0;
+}
+
+.forecast-condition {
+    color: var(--muted);
+    font-size: 11px;
+    min-height: 28px;
+}
+
+.forecast-temperature {
+    font-family: 'Space Grotesk', sans-serif;
+    color: var(--white);
+    font-size: 20px;
+    font-weight: 700;
+    margin-top: 15px;
+}
+
+.forecast-rain {
+    color: var(--muted);
+    font-size: 11px;
+    margin-top: 10px;
+}
+
+.forecast-empty {
+    grid-column: 1 / -1;
+    text-align: center;
+    color: var(--muted);
+    padding: 35px 10px;
+    font-size: 13px;
+}
+
+/* =====================================
+   INTERACTIVE STREET MAP
+===================================== */
+
+.map-section {
+    width: 100%;
+    margin: 65px 0;
+    padding: 36px;
+    border: 1px solid rgba(85, 217, 190, 0.16);
+    border-radius: 24px;
+    background: linear-gradient(145deg, #0d1921, #081118);
+}
+
+.map-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 18px;
+}
+
+.map-description {
+    color: #8799a5;
+    margin-top: 10px;
+    font-size: 13px;
+}
+
+.map-location {
+    color: #55e6b5;
+    font-size: 11px;
+    letter-spacing: 1.5px;
+}
+
+.selected-location-panel {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr;
+    gap: 14px;
+    margin: 28px 0 18px;
+}
+
+.selected-location-panel > div {
+    min-width: 0;
+    padding: 18px 20px;
+    border: 1px solid #20323c;
+    border-radius: 15px;
+    background: rgba(255, 255, 255, 0.025);
+}
+
+.selected-location-panel span {
+    color: #8799a5;
+    font-size: 10px;
+    letter-spacing: 1.4px;
+}
+
+.selected-location-panel h3 {
+    margin-top: 9px;
+    color: #f1f7fa;
+    font-size: 17px;
+    overflow-wrap: anywhere;
+}
+
+#streetMap {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    height: 460px;
+    overflow: hidden;
+    border: 1px solid #20323c;
+    border-radius: 18px;
+}
+
+.leaflet-container {
+    background: #101b22;
+    font-family: 'DM Sans', sans-serif;
+}
+
+.leaflet-control-attribution {
+    font-size: 10px !important;
+}
+
+/* =====================================
+   POLLUTION ANALYTICS
+===================================== */
+
+.pollution-section {
+    width: 100%;
+    margin: 65px 0;
+    padding: 36px;
+    border: 1px solid rgba(85, 217, 190, 0.16);
+    border-radius: 24px;
+    background: linear-gradient(145deg, #0d1921, #081118);
+}
+
+.pollution-heading,
+.chart-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+}
+
+.pollution-description {
+    color: #8799a5;
+    margin-top: 10px;
+    font-size: 13px;
+}
+
+.aqi-status {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: #55e6b5;
+    font-size: 11px;
+    letter-spacing: 1.5px;
+}
+
+.pollutant-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+    margin-top: 32px;
+}
+
+.pollutant-card {
+    min-width: 0;
+    padding: 24px;
+    border: 1px solid #20323c;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.025);
+    transition: transform 0.25s ease, border-color 0.25s ease;
+}
+
+.pollutant-card:hover {
+    transform: translateY(-5px);
+    border-color: #55e6b5;
+}
+
+.pollutant-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: #91a5b0;
+    font-size: 12px;
+    letter-spacing: 1.5px;
+}
+
+.pollutant-icon {
+    color: #55e6b5;
+}
+
+.pollutant-card h3 {
+    margin: 20px 0 3px;
+    color: #f1f7fa;
+    font-size: 30px;
+    font-weight: 700;
+}
+
+.pollutant-card p {
+    color: #8799a5;
+    font-size: 13px;
+}
+
+.pollutant-bar {
+    width: 100%;
+    height: 6px;
+    margin: 20px 0 12px;
+    overflow: hidden;
+    border-radius: 20px;
+    background: #1c2a32;
+}
+
+.pollutant-bar span {
+    display: block;
+    width: 0;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #35b9d8, #55e6b5);
+    transition: width 0.6s ease;
+}
+
+.pollutant-card small {
+    color: #81939e;
+    font-size: 12px;
+}
+
+.pollution-chart-panel {
+    margin-top: 28px;
+    padding: 28px;
+    border: 1px solid #20323c;
+    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.02);
+}
+
+.chart-heading h3 {
+    margin-top: 10px;
+}
+
+.chart-heading > span {
+    color: #55e6b5;
+    font-size: 10px;
+    letter-spacing: 1.5px;
+}
+
+.chart-container {
+    position: relative;
+    width: 100%;
+    height: 320px;
+    margin-top: 25px;
+}
+
+/* =====================================
+   BOTTOM SECTION
+===================================== */
+
+.bottom-section {
+    margin: 65px 0;
+    padding: 35px;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    background:
+        linear-gradient(
+            100deg,
+            rgba(21, 67, 64, 0.15),
+            transparent
+        );
+}
+
+.bottom-section h2 {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 26px;
+    margin-bottom: 9px;
+}
+
+.bottom-section p:not(.eyebrow) {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.data-source {
+    color: var(--green);
+    font-size: 9px;
+    letter-spacing: 1.5px;
+}
+
+/* =====================================
+   FOOTER
+===================================== */
+
+footer {
+    border-top: 1px solid var(--border);
+    text-align: center;
+    padding: 25px;
+    color: #60717b;
+    font-size: 9px;
+    letter-spacing: 2px;
+}
+
+/* =====================================
+   TABLET RESPONSIVE DESIGN
+===================================== */
+
+@media (max-width: 1100px) {
+    .forecast-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 900px) {
+    .earth-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .globe-panel {
+        min-height: 450px;
+    }
+
+    #globeViz {
+        height: 420px;
+    }
+
+    .environment-panel {
+        padding: 22px;
+    }
+
+    .forecast-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .pollutant-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+/* =====================================
+   MOBILE RESPONSIVE DESIGN
+===================================== */
+
+@media (max-width: 700px) {
+    .map-section {
+        padding: 20px;
+    }
+
+    .selected-location-panel {
+        grid-template-columns: 1fr;
+    }
+
+    #streetMap {
+        height: 340px;
+    }
+}
+
+@media (max-width: 600px) {
+    .navbar {
+        height: 65px;
+        padding: 0 5%;
+    }
+
+    .nav-center {
+        display: none;
+    }
+
+    .main-container {
+        width: 90%;
+    }
+
+    .hero-heading {
+        padding-top: 45px;
+    }
+
+    .globe-panel {
+        min-height: 350px;
+    }
+
+    #globeViz {
+        height: 330px;
+    }
+
+    .bottom-section {
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 24px;
+    }
+
+    .forecast-section {
+        padding: 22px 15px;
+    }
+
+    .forecast-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+    }
+
+    .forecast-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .forecast-heading h2 {
+        font-size: 25px;
+    }
+
+    .forecast-card {
+        min-height: 220px;
+        padding: 18px 8px;
+    }
+
+    .forecast-icon {
+        font-size: 34px;
+    }
+
+    .forecast-temperature {
+        font-size: 18px;
+    }
+
+    .search-box {
+        gap: 8px;
+        padding-left: 12px;
+    }
+
+    .search-box button {
+        padding: 12px;
+    }
+
+    .globe-instruction,
+    .globe-coordinates {
+        font-size: 7px;
+        letter-spacing: 0.7px;
+    }
+
+    .globe-instruction {
+        left: 12px;
+    }
+
+    .globe-coordinates {
+        right: 12px;
+    }
+
+    .pollution-section {
+        padding: 20px;
+    }
+
+    .pollutant-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .pollution-chart-panel {
+        padding: 16px;
+    }
+
+    .chart-container {
+        height: 260px;
+    }
+
+    #globeViz .cesium-viewer-bottom {
+        max-width: 85%;
+        font-size: 9px;
+    }
+}

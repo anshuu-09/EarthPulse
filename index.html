@@ -1,0 +1,672 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#050b10">
+
+    <link rel="icon" href="data:,">
+    <title>EarthPulse | Planet Intelligence</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+
+    <!-- Globe.gl -->
+    <link
+    href="https://cesium.com/downloads/cesiumjs/releases/1.127/Build/Cesium/Widgets/widgets.css"
+    rel="stylesheet"
+>
+
+<script>
+    window.CESIUM_BASE_URL =
+        "https://cesium.com/downloads/cesiumjs/releases/1.127/Build/Cesium/";
+</script>
+
+<script src="https://cesium.com/downloads/cesiumjs/releases/1.127/Build/Cesium/Cesium.js"></script>
+
+    <!-- Leaflet Map -->
+    <link rel="stylesheet"
+          href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        /* POLLUTION ANALYTICS */
+
+        .pollution-section {
+            width: 100%;
+            margin: 65px 0;
+            padding: 36px;
+            border: 1px solid rgba(85, 217, 190, 0.16);
+            border-radius: 24px;
+            background: linear-gradient(145deg, #0d1921, #081118);
+        }
+
+        .pollution-heading,
+        .chart-heading {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .pollution-description {
+            color: #8799a5;
+            margin-top: 10px;
+        }
+
+        .aqi-status {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            color: #55e6b5;
+            font-size: 11px;
+            letter-spacing: 1.5px;
+        }
+
+        .pollutant-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 18px;
+            margin-top: 32px;
+        }
+
+        .pollutant-card {
+            min-width: 0;
+            padding: 24px;
+            border: 1px solid #20323c;
+            border-radius: 18px;
+            background: rgba(255, 255, 255, 0.025);
+            transition: transform 0.25s ease, border-color 0.25s ease;
+        }
+
+        .pollutant-card:hover {
+            transform: translateY(-5px);
+            border-color: #55e6b5;
+        }
+
+        .pollutant-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: #91a5b0;
+            font-size: 12px;
+            letter-spacing: 1.5px;
+        }
+
+        .pollutant-icon {
+            color: #55e6b5;
+        }
+
+        .pollutant-card h3 {
+            margin: 20px 0 3px;
+            color: #f1f7fa;
+            font-size: 30px;
+            font-weight: 700;
+        }
+
+        .pollutant-card p {
+            color: #8799a5;
+            font-size: 13px;
+        }
+
+        .pollutant-bar {
+            width: 100%;
+            height: 6px;
+            margin: 20px 0 12px;
+            overflow: hidden;
+            border-radius: 20px;
+            background: #1c2a32;
+        }
+
+        .pollutant-bar span {
+            display: block;
+            width: 0;
+            height: 100%;
+            border-radius: inherit;
+            background: linear-gradient(90deg, #35b9d8, #55e6b5);
+            transition: width 0.6s ease;
+        }
+
+        .pollutant-card small {
+            color: #81939e;
+            font-size: 12px;
+        }
+
+        .pollution-chart-panel {
+            margin-top: 28px;
+            padding: 28px;
+            border: 1px solid #20323c;
+            border-radius: 20px;
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        .chart-heading h3 {
+            margin-top: 10px;
+        }
+
+        .chart-heading > span {
+            color: #55e6b5;
+            font-size: 10px;
+            letter-spacing: 1.5px;
+        }
+
+        .chart-container {
+            position: relative;
+            width: 100%;
+            height: 320px;
+            margin-top: 25px;
+        }
+
+        /* INTERACTIVE STREET MAP */
+
+        .map-section {
+            width: 100%;
+            margin: 65px 0;
+            padding: 36px;
+            border: 1px solid rgba(85, 217, 190, 0.16);
+            border-radius: 24px;
+            background: linear-gradient(145deg, #0d1921, #081118);
+        }
+
+        .map-heading {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 18px;
+        }
+
+        .map-description {
+            color: #8799a5;
+            margin-top: 10px;
+        }
+
+        .map-location {
+            color: #55e6b5;
+            font-size: 11px;
+            letter-spacing: 1.5px;
+        }
+
+        .selected-location-panel {
+            display: grid;
+            grid-template-columns: 2fr 1fr 1fr;
+            gap: 14px;
+            margin: 28px 0 18px;
+        }
+
+        .selected-location-panel > div {
+            min-width: 0;
+            padding: 18px 20px;
+            border: 1px solid #20323c;
+            border-radius: 15px;
+            background: rgba(255, 255, 255, 0.025);
+        }
+
+        .selected-location-panel span {
+            color: #8799a5;
+            font-size: 10px;
+            letter-spacing: 1.4px;
+        }
+
+        .selected-location-panel h3 {
+            margin-top: 9px;
+            color: #f1f7fa;
+            font-size: 17px;
+            overflow-wrap: anywhere;
+        }
+
+        #streetMap {
+            width: 100%;
+            height: 460px;
+            overflow: hidden;
+            border: 1px solid #20323c;
+            border-radius: 18px;
+            z-index: 1;
+        }
+
+        .leaflet-container {
+            background: #101b22;
+            font-family: inherit;
+        }
+
+        .leaflet-control-attribution {
+            font-size: 10px !important;
+        }
+
+        /* RESPONSIVE DESIGN */
+
+        @media (max-width: 900px) {
+            .pollutant-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        @media (max-width: 700px) {
+            .map-section {
+                padding: 20px;
+            }
+
+            .selected-location-panel {
+                grid-template-columns: 1fr;
+            }
+
+            #streetMap {
+                height: 340px;
+            }
+        }
+
+        @media (max-width: 550px) {
+            .pollution-section {
+                padding: 20px;
+            }
+
+            .pollutant-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .pollution-chart-panel {
+                padding: 16px;
+            }
+
+            .chart-container {
+                height: 260px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="space-background"></div>
+
+    <!-- NAVIGATION -->
+    <header class="navbar">
+        <div class="logo">
+            <span class="logo-icon">◉</span>
+            EARTHPULSE
+        </div>
+
+        <div class="nav-center">
+            PLANET INTELLIGENCE SYSTEM
+        </div>
+
+        <div class="live-status">
+            <span class="status-dot"></span>
+            SYSTEM ONLINE
+        </div>
+    </header>
+
+    <main class="main-container">
+
+        <!-- HERO -->
+        <section class="hero-heading">
+            <div>
+                <p class="eyebrow">GLOBAL ENVIRONMENTAL MONITORING</p>
+
+                <h1>
+                    Explore your <span>living planet.</span>
+                </h1>
+
+                <p class="hero-description">
+                    Real-time insights into Earth's atmosphere,
+                    climate and air quality.
+                </p>
+            </div>
+        </section>
+
+        <!-- CITY SEARCH -->
+        <section class="search-section">
+            <div class="search-box">
+                <span>⌕</span>
+
+                <input
+                    type="text"
+                    id="cityInput"
+                    placeholder="Search any city around the world..."
+                    autocomplete="off"
+                >
+
+                <button id="searchBtn">
+                    EXPLORE ↗
+                </button>
+            </div>
+        </section>
+
+        <!-- EARTH AND ENVIRONMENT -->
+        <section class="earth-layout">
+
+            <!-- 3D EARTH -->
+            <div class="globe-panel">
+
+                <div class="globe-label">
+                    <span class="status-dot"></span>
+                    LIVE PLANET VIEW
+                </div>
+
+                <div id="globeViz"></div>
+
+                <div class="globe-instruction">
+                    DRAG TO ROTATE · SCROLL TO ZOOM
+                </div>
+
+                <div class="globe-coordinates">
+                    PLANET EARTH / 001
+                </div>
+
+            </div>
+
+            <!-- ENVIRONMENT DATA -->
+            <aside class="environment-panel">
+
+                <div class="panel-heading">
+                    <p class="eyebrow">PLANETARY DATA</p>
+                    <h2>Environment</h2>
+                </div>
+
+                <div class="location-info">
+                    <span>LOCATION</span>
+                    <h3 id="cityName">Awaiting location</h3>
+                </div>
+
+                <!-- TEMPERATURE -->
+                <div class="metric-card">
+                    <div class="metric-top">
+                        <span>TEMPERATURE</span>
+                        <span>🌡</span>
+                    </div>
+
+                    <h2 id="temperature">--°C</h2>
+
+                    <p id="weatherDescription">
+                        Search a city to begin
+                    </p>
+                </div>
+
+                <!-- HUMIDITY AND WIND -->
+                <div class="metric-grid">
+
+                    <div class="small-metric">
+                        <span>HUMIDITY</span>
+                        <h3 id="humidity">--%</h3>
+                    </div>
+
+                    <div class="small-metric">
+                        <span>WIND SPEED</span>
+                        <h3 id="windSpeed">-- km/h</h3>
+                    </div>
+
+                </div>
+
+                <!-- AIR QUALITY INDEX -->
+                <div class="aqi-card">
+                    <div class="metric-top">
+                        <span>AIR QUALITY INDEX</span>
+                        <span>◉</span>
+                    </div>
+
+                    <h2 id="aqiValue">--</h2>
+
+                    <p id="aqiDescription">
+                        Awaiting air quality data
+                    </p>
+                </div>
+
+            </aside>
+
+        </section>
+
+        <!-- WEATHER FORECAST -->
+        <section class="forecast-section">
+
+            <div class="forecast-heading">
+                <div>
+                    <p class="eyebrow">THE NEXT SEVEN DAYS</p>
+                    <h2>Weather Forecast</h2>
+                </div>
+
+                <span
+                    class="forecast-location"
+                    id="forecastLocation"
+                >
+                    SELECT A LOCATION
+                </span>
+            </div>
+
+            <div class="forecast-grid" id="forecastGrid">
+                <div class="forecast-empty">
+                    Click the Earth to load the 7-day forecast.
+                </div>
+            </div>
+
+        </section>
+
+        <!-- INTERACTIVE STREET MAP -->
+        <section class="map-section">
+
+            <div class="map-heading">
+                <div>
+                    <p class="eyebrow">LOCATION EXPLORER</p>
+                    <h2>Explore the streets</h2>
+
+                    <p class="map-description">
+                        View the selected location on an interactive street map.
+                    </p>
+                </div>
+
+                <span class="map-location" id="mapLocation">
+                    SELECT A LOCATION
+                </span>
+            </div>
+
+            <div class="selected-location-panel">
+
+                <div>
+                    <span>SELECTED LOCATION</span>
+                    <h3 id="mapCityName">Awaiting location</h3>
+                </div>
+
+                <div>
+                    <span>LATITUDE</span>
+                    <h3 id="mapLatitude">--</h3>
+                </div>
+
+                <div>
+                    <span>LONGITUDE</span>
+                    <h3 id="mapLongitude">--</h3>
+                </div>
+
+            </div>
+
+            <div id="streetMap"></div>
+
+        </section>
+
+        <!-- POLLUTION ANALYTICS -->
+        <section class="pollution-section">
+
+            <div class="pollution-heading">
+
+                <div>
+                    <p class="eyebrow">ATMOSPHERIC INTELLIGENCE</p>
+
+                    <h2>Air Quality Analytics</h2>
+
+                    <p class="pollution-description">
+                        Monitor pollutant concentrations
+                        at your selected location.
+                    </p>
+                </div>
+
+                <div class="aqi-status" id="aqiStatus">
+                    <span class="status-dot"></span>
+
+                    <span id="aqiStatusText">
+                        AWAITING DATA
+                    </span>
+                </div>
+
+            </div>
+
+            <!-- POLLUTANT CARDS -->
+            <div class="pollutant-grid">
+
+                <!-- PM2.5 -->
+                <div class="pollutant-card">
+                    <div class="pollutant-top">
+                        <span>PM2.5</span>
+                        <span class="pollutant-icon">◉</span>
+                    </div>
+
+                    <h3 id="pm25Value">--</h3>
+                    <p>µg/m³</p>
+
+                    <div class="pollutant-bar">
+                        <span id="pm25Bar"></span>
+                    </div>
+
+                    <small>Fine particulate matter</small>
+                </div>
+
+                <!-- PM10 -->
+                <div class="pollutant-card">
+                    <div class="pollutant-top">
+                        <span>PM10</span>
+                        <span class="pollutant-icon">◉</span>
+                    </div>
+
+                    <h3 id="pm10Value">--</h3>
+                    <p>µg/m³</p>
+
+                    <div class="pollutant-bar">
+                        <span id="pm10Bar"></span>
+                    </div>
+
+                    <small>Coarse particulate matter</small>
+                </div>
+
+                <!-- NO2 -->
+                <div class="pollutant-card">
+                    <div class="pollutant-top">
+                        <span>NO₂</span>
+                        <span class="pollutant-icon">◉</span>
+                    </div>
+
+                    <h3 id="no2Value">--</h3>
+                    <p>µg/m³</p>
+
+                    <div class="pollutant-bar">
+                        <span id="no2Bar"></span>
+                    </div>
+
+                    <small>Nitrogen dioxide</small>
+                </div>
+
+                <!-- SO2 -->
+                <div class="pollutant-card">
+                    <div class="pollutant-top">
+                        <span>SO₂</span>
+                        <span class="pollutant-icon">◉</span>
+                    </div>
+
+                    <h3 id="so2Value">--</h3>
+                    <p>µg/m³</p>
+
+                    <div class="pollutant-bar">
+                        <span id="so2Bar"></span>
+                    </div>
+
+                    <small>Sulphur dioxide</small>
+                </div>
+
+                <!-- CO -->
+                <div class="pollutant-card">
+                    <div class="pollutant-top">
+                        <span>CO</span>
+                        <span class="pollutant-icon">◉</span>
+                    </div>
+
+                    <h3 id="coValue">--</h3>
+                    <p>µg/m³</p>
+
+                    <div class="pollutant-bar">
+                        <span id="coBar"></span>
+                    </div>
+
+                    <small>Carbon monoxide</small>
+                </div>
+
+                <!-- O3 -->
+                <div class="pollutant-card">
+                    <div class="pollutant-top">
+                        <span>O₃</span>
+                        <span class="pollutant-icon">◉</span>
+                    </div>
+
+                    <h3 id="o3Value">--</h3>
+                    <p>µg/m³</p>
+
+                    <div class="pollutant-bar">
+                        <span id="o3Bar"></span>
+                    </div>
+
+                    <small>Ground-level ozone</small>
+                </div>
+
+            </div>
+
+            <!-- POLLUTION CHART -->
+            <div class="pollution-chart-panel">
+
+                <div class="chart-heading">
+                    <div>
+                        <p class="eyebrow">POLLUTANT DISTRIBUTION</p>
+                        <h3>Atmospheric Composition</h3>
+                    </div>
+
+                    <span>LIVE LOCATION DATA</span>
+                </div>
+
+                <div class="chart-container">
+                    <canvas id="pollutionChart"></canvas>
+                </div>
+
+            </div>
+
+        </section>
+
+        <!-- BOTTOM SECTION -->
+        <section class="bottom-section">
+
+            <div>
+                <p class="eyebrow">A PLANET IN MOTION</p>
+
+                <h2>Understand the environment.</h2>
+
+                <p>
+                    Discover the data behind our changing planet.
+                </p>
+            </div>
+
+            <div class="data-source">
+                POWERED BY OPEN-METEO
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- FOOTER -->
+    <footer>
+        EARTHPULSE © 2026 · BUILT FOR A BETTER TOMORROW
+    </footer>
+
+    <!-- APPLICATION JAVASCRIPT -->
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+
+</body>
+</html>
