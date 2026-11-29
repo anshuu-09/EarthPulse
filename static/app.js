@@ -1,4 +1,5 @@
 
+
 // ==========================================
 // EARTHPULSE - MAIN APPLICATION
 // CesiumJS + Leaflet + Open-Meteo + Chart.js
@@ -89,22 +90,17 @@ function initializeGlobe() {
             infoBox: false,
             selectionIndicator: false,
             fullscreenButton: false,
-
-            // Add our own satellite imagery layer below.
             baseLayer: false,
-
             scene3DOnly: true,
             requestRenderMode: false
         });
 
-        // Set the globe background.
         globeViewer.scene.globe.baseColor =
             Cesium.Color.fromCssColorString("#101c2b");
 
         globeViewer.scene.globe.enableLighting = true;
         globeViewer.scene.skyAtmosphere.show = true;
 
-        // Add Esri World Imagery.
         const satelliteProvider =
             new Cesium.UrlTemplateImageryProvider({
                 url:
@@ -117,7 +113,6 @@ function initializeGlobe() {
             satelliteProvider
         );
 
-        // Initial global camera position.
         globeViewer.camera.setView({
             destination: Cesium.Cartesian3.fromDegrees(
                 0,
@@ -126,7 +121,6 @@ function initializeGlobe() {
             )
         });
 
-        // Handle clicks on the globe.
         const clickHandler =
             new Cesium.ScreenSpaceEventHandler(
                 globeViewer.scene.canvas
@@ -180,12 +174,10 @@ function focusGlobeLocation(lat, lon, locationName) {
     }
 
     try {
-        // Remove the previous marker.
         if (selectedGlobeMarker) {
             globeViewer.entities.remove(selectedGlobeMarker);
         }
 
-        // Add marker to the selected city.
         selectedGlobeMarker = globeViewer.entities.add({
             position: Cesium.Cartesian3.fromDegrees(
                 lon,
@@ -212,12 +204,11 @@ function focusGlobeLocation(lat, lon, locationName) {
             }
         });
 
-        // Fly towards the selected city.
         globeViewer.camera.flyTo({
             destination: Cesium.Cartesian3.fromDegrees(
                 lon,
                 lat,
-               5000
+                5000
             ),
             duration: 3
         });
@@ -394,19 +385,16 @@ async function loadEnvironment(lat, lon, locationName = null) {
         const weather = data.weather || {};
         const air = data.air_quality || {};
 
-        // Get the selected location name.
         let selectedName = locationName;
 
         if (!selectedName) {
             selectedName = await getLocationName(lat, lon);
         }
 
-        // Update location name.
         if (cityName) {
             cityName.textContent = selectedName;
         }
 
-        // Update temperature.
         if (temperature) {
             temperature.textContent =
                 weather.temperature_2m != null
@@ -414,7 +402,6 @@ async function loadEnvironment(lat, lon, locationName = null) {
                     : "--°C";
         }
 
-        // Update humidity.
         if (humidity) {
             humidity.textContent =
                 weather.relative_humidity_2m != null
@@ -422,7 +409,6 @@ async function loadEnvironment(lat, lon, locationName = null) {
                     : "--%";
         }
 
-        // Update wind speed.
         if (windSpeed) {
             windSpeed.textContent =
                 weather.wind_speed_10m != null
@@ -430,14 +416,12 @@ async function loadEnvironment(lat, lon, locationName = null) {
                     : "-- km/h";
         }
 
-        // Update weather description.
         if (weatherDescription) {
             weatherDescription.textContent =
                 weatherDescriptions[weather.weather_code] ||
                 "Weather information unavailable";
         }
 
-        // Update air quality.
         if (aqiValue) {
             aqiValue.textContent =
                 air.european_aqi != null
@@ -450,16 +434,24 @@ async function loadEnvironment(lat, lon, locationName = null) {
                 getAQIDescription(air.european_aqi);
         }
 
-        // Update street map.
         updateStreetMap(lat, lon, selectedName);
 
-        // Update pollution analytics.
         updatePollutionAnalytics(air);
 
-        // Load forecast separately.
-        loadForecast(lat, lon, selectedName);
+        // Use forecast data already returned by Flask.
+        // No additional Open-Meteo request is made here.
+        if (data.forecast) {
+            displayForecast(data.forecast);
+        } else if (forecastGrid) {
+            forecastGrid.innerHTML =
+                '<div class="forecast-empty">Forecast data unavailable.</div>';
+        }
 
-        // Focus Cesium globe.
+        if (forecastLocation) {
+            forecastLocation.textContent =
+                selectedName.toUpperCase();
+        }
+
         focusGlobeLocation(lat, lon, selectedName);
 
         console.log("Environment updated:", selectedName);
@@ -470,6 +462,11 @@ async function loadEnvironment(lat, lon, locationName = null) {
         if (weatherDescription) {
             weatherDescription.textContent =
                 "Unable to load environmental data.";
+        }
+
+        if (forecastGrid) {
+            forecastGrid.innerHTML =
+                '<div class="forecast-empty">Unable to load forecast.</div>';
         }
     }
 }
@@ -581,7 +578,6 @@ function updatePollutionAnalytics(air) {
         values.push(numericValue);
     });
 
-    // Update AQI status.
     const aqi = air.european_aqi;
     const statusText =
         document.getElementById("aqiStatusText");
@@ -605,7 +601,6 @@ function updatePollutionAnalytics(air) {
         }
     }
 
-    // Create or update Chart.js chart.
     const chartCanvas =
         document.getElementById("pollutionChart");
 
@@ -680,54 +675,13 @@ function updatePollutionAnalytics(air) {
 }
 
 // ==========================================
-// LOAD 7-DAY WEATHER FORECAST
-// ==========================================
-
-async function loadForecast(lat, lon, locationName) {
-    if (!forecastGrid) return;
-
-    try {
-        forecastGrid.innerHTML =
-            '<div class="forecast-empty">Loading forecast...</div>';
-
-        const url =
-            `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
-            `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max` +
-            `&timezone=auto&forecast_days=7`;
-
-        const response = await fetch(url);
-
-        if (!response.ok) {
-            throw new Error("Forecast request failed.");
-        }
-
-        const data = await response.json();
-
-        if (!data.daily) {
-            throw new Error("Forecast data unavailable.");
-        }
-
-        displayForecast(data.daily);
-
-        if (forecastLocation) {
-            forecastLocation.textContent =
-                locationName.toUpperCase();
-        }
-
-    } catch (error) {
-        console.error("Forecast error:", error);
-
-        forecastGrid.innerHTML =
-            '<div class="forecast-empty">Unable to load forecast.</div>';
-    }
-}
-
-// ==========================================
 // DISPLAY FORECAST CARDS
 // ==========================================
 
 function displayForecast(daily) {
-    if (!forecastGrid) return;
+    if (!forecastGrid || !daily || !daily.time) {
+        return;
+    }
 
     forecastGrid.innerHTML = "";
 
@@ -749,8 +703,10 @@ function displayForecast(daily) {
 
         const maxTemp = daily.temperature_2m_max[i];
         const minTemp = daily.temperature_2m_min[i];
-        const rain =
-            daily.precipitation_probability_max[i];
+
+        const rain = daily.precipitation_probability_max
+            ? daily.precipitation_probability_max[i]
+            : null;
 
         const card = document.createElement("div");
         card.className = "forecast-card";
@@ -866,3 +822,4 @@ document.addEventListener("DOMContentLoaded", function () {
 
     console.log("EarthPulse application started.");
 });
+
