@@ -3,6 +3,16 @@
 
 # 🌍 EarthPulse — Live Environment Monitor
 
+## 🌐 Live Demo
+
+Experience **EarthPulse – Live Environment Monitor** directly in your browser!
+
+🚀 **[Open EarthPulse Web App](https://earthpulse-lnqu.onrender.com/)**
+
+Explore the interactive 3D satellite globe, search for cities, monitor real-time weather and air quality, view pollution analytics, and check the 7-day weather forecast — all in one place.
+
+*No installation required. Simply open the live application and explore!*
+
 EarthPulse is an interactive environmental monitoring dashboard that helps users explore locations around the world and view local weather, air-quality information, and pollution data.
 
 Search for a city or select a point on the 3D globe to explore its environmental conditions.
