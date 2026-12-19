@@ -1,5 +1,4 @@
 
-
 // ==========================================
 // EARTHPULSE - MAIN APPLICATION
 // CesiumJS + Leaflet + Open-Meteo + Chart.js
@@ -32,6 +31,13 @@ let streetMap = null;
 let locationMarker = null;
 let globeViewer = null;
 let selectedGlobeMarker = null;
+
+// REQUEST CONTROL
+let environmentRequestController = null;
+let environmentRequestId = 0;
+let activeEnvironmentKey = null;
+let lastLoadedEnvironmentKey = null;
+let citySearchInProgress = false;
 
 // ==========================================
 // WEATHER CODE DESCRIPTIONS
@@ -103,8 +109,7 @@ function initializeGlobe() {
 
         const satelliteProvider =
             new Cesium.UrlTemplateImageryProvider({
-                url:
-                    "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+                url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
                 credit: "Tiles © Esri",
                 maximumLevel: 19
             });
@@ -115,9 +120,7 @@ function initializeGlobe() {
 
         globeViewer.camera.setView({
             destination: Cesium.Cartesian3.fromDegrees(
-                0,
-                20,
-                20000000
+                0, 20, 20000000
             )
         });
 
@@ -151,9 +154,7 @@ function initializeGlobe() {
         }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
 
         window.addEventListener("resize", function () {
-            if (globeViewer) {
-                globeViewer.resize();
-            }
+            if (globeViewer) globeViewer.resize();
         });
 
         console.log("Cesium satellite globe initialized.");
@@ -179,10 +180,7 @@ function focusGlobeLocation(lat, lon, locationName) {
         }
 
         selectedGlobeMarker = globeViewer.entities.add({
-            position: Cesium.Cartesian3.fromDegrees(
-                lon,
-                lat
-            ),
+            position: Cesium.Cartesian3.fromDegrees(lon, lat),
 
             point: {
                 pixelSize: 12,
@@ -199,16 +197,13 @@ function focusGlobeLocation(lat, lon, locationName) {
                 outlineWidth: 3,
                 style: Cesium.LabelStyle.FILL_AND_OUTLINE,
                 pixelOffset: new Cesium.Cartesian2(0, -24),
-                disableDepthTestDistance:
-                    Number.POSITIVE_INFINITY
+                disableDepthTestDistance: Number.POSITIVE_INFINITY
             }
         });
 
         globeViewer.camera.flyTo({
             destination: Cesium.Cartesian3.fromDegrees(
-                lon,
-                lat,
-                5000
+                lon, lat, 5000
             ),
             duration: 3
         });
@@ -286,13 +281,11 @@ function updateStreetMap(lat, lon, locationName) {
         .openPopup();
 
     if (mapLatitude) {
-        mapLatitude.textContent =
-            Number(lat).toFixed(4) + "°";
+        mapLatitude.textContent = Number(lat).toFixed(4) + "°";
     }
 
     if (mapLongitude) {
-        mapLongitude.textContent =
-            Number(lon).toFixed(4) + "°";
+        mapLongitude.textContent = Number(lon).toFixed(4) + "°";
     }
 
     if (mapCityName) {
@@ -358,6 +351,31 @@ async function getLocationName(lat, lon) {
 // ==========================================
 
 async function loadEnvironment(lat, lon, locationName = null) {
+
+    const requestKey =
+        `${Number(lat).toFixed(3)},${Number(lon).toFixed(3)}`;
+
+    // Ignore duplicate requests for the same location.
+    if (
+        activeEnvironmentKey === requestKey ||
+        lastLoadedEnvironmentKey === requestKey
+    ) {
+        console.log("Duplicate environment request ignored:", requestKey);
+        return;
+    }
+
+    // Cancel any previous environment request.
+    if (environmentRequestController) {
+        environmentRequestController.abort();
+    }
+
+    environmentRequestController = new AbortController();
+
+    const controller = environmentRequestController;
+    const currentRequestId = ++environmentRequestId;
+
+    activeEnvironmentKey = requestKey;
+
     try {
         if (weatherDescription) {
             weatherDescription.textContent =
@@ -365,22 +383,20 @@ async function loadEnvironment(lat, lon, locationName = null) {
         }
 
         const response = await fetch(
-            `/api/environment?lat=${lat}&lon=${lon}`
+            `/api/environment?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`,
+            { signal: controller.signal }
         );
 
-        if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok || !data.success) {
             throw new Error(
-                "Could not retrieve environmental data."
+                data.error || `Environmental API error: ${response.status}`
             );
         }
 
-        const data = await response.json();
-
-        if (!data.success) {
-            throw new Error(
-                data.error || "Environmental data unavailable."
-            );
-        }
+        // Ignore results from older requests.
+        if (currentRequestId !== environmentRequestId) return;
 
         const weather = data.weather || {};
         const air = data.air_quality || {};
@@ -390,6 +406,9 @@ async function loadEnvironment(lat, lon, locationName = null) {
         if (!selectedName) {
             selectedName = await getLocationName(lat, lon);
         }
+
+        // Check again after reverse geocoding.
+        if (currentRequestId !== environmentRequestId) return;
 
         if (cityName) {
             cityName.textContent = selectedName;
@@ -435,7 +454,6 @@ async function loadEnvironment(lat, lon, locationName = null) {
         }
 
         updateStreetMap(lat, lon, selectedName);
-
         updatePollutionAnalytics(air);
 
         // Use forecast data already returned by Flask.
@@ -454,26 +472,43 @@ async function loadEnvironment(lat, lon, locationName = null) {
 
         focusGlobeLocation(lat, lon, selectedName);
 
+        lastLoadedEnvironmentKey = requestKey;
+
         console.log("Environment updated:", selectedName);
 
     } catch (error) {
-        console.error("Environment loading error:", error);
 
-        if (weatherDescription) {
-            weatherDescription.textContent =
-                "Unable to load environmental data.";
+        if (error.name === "AbortError") {
+            console.log("Previous environment request cancelled.");
+            return;
         }
 
-        if (forecastGrid) {
-            forecastGrid.innerHTML =
-                '<div class="forecast-empty">Unable to load forecast.</div>';
+        console.error("Environment loading error:", error);
+
+        if (currentRequestId === environmentRequestId) {
+
+            if (weatherDescription) {
+                weatherDescription.textContent = error.message;
+            }
+
+            if (forecastGrid) {
+                forecastGrid.innerHTML =
+                    '<div class="forecast-empty">Unable to load forecast. Please try again later.</div>';
+            }
+        }
+
+    } finally {
+
+        if (currentRequestId === environmentRequestId) {
+            activeEnvironmentKey = null;
+            environmentRequestController = null;
         }
     }
 }
 
 // ==========================================
 // AIR QUALITY DESCRIPTION
-// European AQI
+// EUROPEAN AQI
 // ==========================================
 
 function getAQIDescription(aqi) {
@@ -495,6 +530,7 @@ function getAQIDescription(aqi) {
 // ==========================================
 
 function updatePollutionAnalytics(air) {
+
     const pollutants = [
         {
             key: "pm2_5",
@@ -543,6 +579,7 @@ function updatePollutionAnalytics(air) {
     const values = [];
 
     pollutants.forEach(function (pollutant) {
+
         const value = air[pollutant.key];
 
         const valueElement =
@@ -583,6 +620,7 @@ function updatePollutionAnalytics(air) {
         document.getElementById("aqiStatusText");
 
     if (statusText) {
+
         if (aqi == null) {
             statusText.textContent = "AWAITING DATA";
         } else if (aqi <= 20) {
@@ -596,8 +634,7 @@ function updatePollutionAnalytics(air) {
         } else if (aqi <= 100) {
             statusText.textContent = "VERY POOR AIR QUALITY";
         } else {
-            statusText.textContent =
-                "EXTREMELY POOR AIR QUALITY";
+            statusText.textContent = "EXTREMELY POOR AIR QUALITY";
         }
     }
 
@@ -679,6 +716,7 @@ function updatePollutionAnalytics(air) {
 // ==========================================
 
 function displayForecast(daily) {
+
     if (!forecastGrid || !daily || !daily.time) {
         return;
     }
@@ -686,6 +724,7 @@ function displayForecast(daily) {
     forecastGrid.innerHTML = "";
 
     for (let i = 0; i < daily.time.length; i++) {
+
         const date = new Date(
             daily.time[i] + "T12:00:00"
         );
@@ -729,10 +768,16 @@ function displayForecast(daily) {
 
 // ==========================================
 // CITY SEARCH
-// Open-Meteo Geocoding API
+// OPEN-METEO GEOCODING API
 // ==========================================
 
 async function searchCity() {
+
+    // Prevent multiple simultaneous city searches.
+    if (citySearchInProgress) {
+        return;
+    }
+
     const city = cityInput?.value.trim();
 
     if (!city) {
@@ -740,7 +785,10 @@ async function searchCity() {
         return;
     }
 
+    citySearchInProgress = true;
+
     try {
+
         if (searchBtn) {
             searchBtn.disabled = true;
             searchBtn.textContent = "SEARCHING...";
@@ -782,6 +830,7 @@ async function searchCity() {
         );
 
     } catch (error) {
+
         console.error("City search error:", error);
 
         alert(
@@ -789,6 +838,9 @@ async function searchCity() {
         );
 
     } finally {
+
+        citySearchInProgress = false;
+
         if (searchBtn) {
             searchBtn.disabled = false;
             searchBtn.textContent = "EXPLORE ↗";
@@ -817,9 +869,10 @@ if (cityInput) {
 // ==========================================
 
 document.addEventListener("DOMContentLoaded", function () {
+
     initializeStreetMap();
     initializeGlobe();
 
     console.log("EarthPulse application started.");
-});
 
+});
