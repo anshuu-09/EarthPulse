@@ -6,8 +6,13 @@ import threading
 
 app = Flask(__name__)
 
+# ==========================================
+# CONFIGURATION
+# ==========================================
+
 CACHE_DURATION = 600
-RATE_LIMIT_COOLDOWN = 300
+DEFAULT_COOLDOWN = 600
+MAX_COOLDOWN = 1800
 
 weather_cache = {}
 air_cache = {}
@@ -16,6 +21,21 @@ api_cooldowns = {}
 cache_lock = threading.Lock()
 session = requests.Session()
 
+
+# ==========================================
+# CUSTOM API ERROR
+# ==========================================
+
+class APIError(Exception):
+    def __init__(self, message, status=502):
+        self.message = message
+        self.status = status
+        super().__init__(message)
+
+
+# ==========================================
+# CACHE FUNCTIONS
+# ==========================================
 
 def get_cached_data(cache, key):
     with cache_lock:
@@ -36,53 +56,98 @@ def save_cached_data(cache, key, data):
         }
 
 
-def check_cooldown(api_name):
+# ==========================================
+# RATE LIMIT MANAGEMENT
+# ==========================================
+
+def is_api_in_cooldown(api_name):
     with cache_lock:
-        until = api_cooldowns.get(api_name, 0)
-
-        if time.time() < until:
-            return True
-
-        return False
+        cooldown_until = api_cooldowns.get(api_name, 0)
+        return time.time() < cooldown_until
 
 
-def activate_cooldown(api_name):
+def set_api_cooldown(api_name, seconds):
+    seconds = max(60, min(seconds, MAX_COOLDOWN))
+
     with cache_lock:
-        api_cooldowns[api_name] = (
-            time.time() + RATE_LIMIT_COOLDOWN
-        )
+        api_cooldowns[api_name] = time.time() + seconds
 
+    print(f"{api_name} API cooldown: {seconds} seconds")
+
+
+# ==========================================
+# API REQUEST HANDLER
+# ==========================================
 
 def fetch_api(api_name, url, params, cache, key):
+
     cached = get_cached_data(cache, key)
 
     if cached is not None:
         return cached
 
-    if check_cooldown(api_name):
-        raise requests.HTTPError(
-            f"{api_name} API is temporarily rate-limited."
+    if is_api_in_cooldown(api_name):
+        raise APIError(
+            f"{api_name} data is temporarily rate-limited. "
+            "Please try again later.",
+            429
         )
 
-    response = session.get(
-        url,
-        params=params,
-        timeout=20
-    )
+    try:
+        response = session.get(
+            url,
+            params=params,
+            timeout=20
+        )
 
-    if response.status_code == 429:
-        activate_cooldown(api_name)
+        if response.status_code == 429:
+            retry_after = response.headers.get("Retry-After")
+
+            try:
+                cooldown = int(retry_after)
+            except (TypeError, ValueError):
+                cooldown = DEFAULT_COOLDOWN
+
+            set_api_cooldown(api_name, cooldown)
+
+            raise APIError(
+                f"{api_name} service is rate-limited. "
+                "Please try again later.",
+                429
+            )
+
         response.raise_for_status()
 
-    response.raise_for_status()
+        data = response.json()
 
-    data = response.json()
-    save_cached_data(cache, key, data)
+        save_cached_data(cache, key, data)
 
-    return data
+        return data
 
+    except APIError:
+        raise
+
+    except requests.Timeout:
+        raise APIError(
+            f"{api_name} service timed out.",
+            504
+        )
+
+    except requests.RequestException as error:
+        print(f"{api_name} connection error:", error)
+
+        raise APIError(
+            f"Unable to connect to {api_name} service.",
+            502
+        )
+
+
+# ==========================================
+# WEATHER API
+# ==========================================
 
 def get_weather(lat, lon):
+
     key = (round(lat, 2), round(lon, 2))
 
     url = "https://api.open-meteo.com/v1/forecast"
@@ -114,7 +179,12 @@ def get_weather(lat, lon):
     )
 
 
+# ==========================================
+# AIR QUALITY API
+# ==========================================
+
 def get_air_quality(lat, lon):
+
     key = (round(lat, 2), round(lon, 2))
 
     url = "https://air-quality-api.open-meteo.com/v1/air-quality"
@@ -139,13 +209,22 @@ def get_air_quality(lat, lon):
     )
 
 
+# ==========================================
+# HOME PAGE
+# ==========================================
+
 @app.route("/")
 def home():
     return render_template("index.html")
 
 
+# ==========================================
+# ENVIRONMENT API
+# ==========================================
+
 @app.route("/api/environment")
 def environment():
+
     try:
         lat = float(request.args.get("lat"))
         lon = float(request.args.get("lon"))
@@ -156,52 +235,77 @@ def environment():
                 "error": "Coordinates are out of range."
             }), 400
 
-        weather_data = get_weather(lat, lon)
-        air_data = get_air_quality(lat, lon)
-
-        return jsonify({
-            "success": True,
-            "latitude": lat,
-            "longitude": lon,
-            "weather": weather_data.get("current", {}),
-            "forecast": weather_data.get("daily", {}),
-            "air_quality": air_data.get("current", {})
-        })
-
     except (TypeError, ValueError):
         return jsonify({
             "success": False,
             "error": "Invalid coordinates."
         }), 400
 
-    except requests.HTTPError as error:
+    # Fetch both services independently.
+    weather_data = None
+    air_data = None
+
+    errors = {}
+
+    try:
+        weather_data = get_weather(lat, lon)
+
+    except APIError as error:
+        errors["weather"] = error.message
+        print("Weather API error:", error.message)
+
+    try:
+        air_data = get_air_quality(lat, lon)
+
+    except APIError as error:
+        errors["air_quality"] = error.message
+        print("Air quality API error:", error.message)
+
+    # If both services fail, return an error.
+    if weather_data is None and air_data is None:
+
         status = (
-            error.response.status_code
-            if error.response is not None
-            else 429 if "rate-limited" in str(error)
+            429 if any(
+                "rate-limited" in message.lower()
+                for message in errors.values()
+            )
             else 502
         )
 
-        print("API HTTP Error:", error)
-
         return jsonify({
             "success": False,
-            "error": (
-                "Environmental data is temporarily rate-limited. "
-                "Please try again after a few minutes."
-                if status == 429
-                else "The environmental data service returned an error."
-            )
+            "errors": errors,
+            "error": "Environmental data is temporarily unavailable."
         }), status
 
-    except requests.RequestException as error:
-        print("API Connection Error:", error)
+    # Return available data even if one service fails.
+    return jsonify({
+        "success": True,
+        "latitude": lat,
+        "longitude": lon,
 
-        return jsonify({
-            "success": False,
-            "error": "Unable to connect to the environmental data service."
-        }), 502
+        "weather": (
+            weather_data.get("current", {})
+            if weather_data else {}
+        ),
 
+        "forecast": (
+            weather_data.get("daily", {})
+            if weather_data else {}
+        ),
+
+        "air_quality": (
+            air_data.get("current", {})
+            if air_data else {}
+        ),
+
+        "errors": errors
+    })
+
+
+# ==========================================
+# START SERVER
+# ==========================================
 
 if __name__ == "__main__":
     app.run(debug=False)
