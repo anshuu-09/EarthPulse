@@ -6,28 +6,29 @@ import threading
 
 app = Flask(__name__)
 
-# Cache successful API responses for 10 minutes
 CACHE_DURATION = 600
+RATE_LIMIT_COOLDOWN = 300
+
 weather_cache = {}
 air_cache = {}
-cache_lock = threading.Lock()
+api_cooldowns = {}
 
+cache_lock = threading.Lock()
 session = requests.Session()
 
 
 def get_cached_data(cache, key):
-    """Return cached data if it has not expired."""
     with cache_lock:
         item = cache.get(key)
 
         if item and time.time() - item["time"] < CACHE_DURATION:
+            print("Cache hit:", key)
             return item["data"]
 
     return None
 
 
 def save_cached_data(cache, key, data):
-    """Save successful API data."""
     with cache_lock:
         cache[key] = {
             "data": data,
@@ -35,60 +36,107 @@ def save_cached_data(cache, key, data):
         }
 
 
-def get_weather(lat, lon):
-    key = (round(lat, 3), round(lon, 3))
+def check_cooldown(api_name):
+    with cache_lock:
+        until = api_cooldowns.get(api_name, 0)
 
-    cached = get_cached_data(weather_cache, key)
+        if time.time() < until:
+            return True
+
+        return False
+
+
+def activate_cooldown(api_name):
+    with cache_lock:
+        api_cooldowns[api_name] = (
+            time.time() + RATE_LIMIT_COOLDOWN
+        )
+
+
+def fetch_api(api_name, url, params, cache, key):
+    cached = get_cached_data(cache, key)
 
     if cached is not None:
-        print("Weather cache hit:", key)
         return cached
+
+    if check_cooldown(api_name):
+        raise requests.HTTPError(
+            f"{api_name} API is temporarily rate-limited."
+        )
+
+    response = session.get(
+        url,
+        params=params,
+        timeout=20
+    )
+
+    if response.status_code == 429:
+        activate_cooldown(api_name)
+        response.raise_for_status()
+
+    response.raise_for_status()
+
+    data = response.json()
+    save_cached_data(cache, key, data)
+
+    return data
+
+
+def get_weather(lat, lon):
+    key = (round(lat, 2), round(lon, 2))
 
     url = "https://api.open-meteo.com/v1/forecast"
 
     params = {
         "latitude": lat,
         "longitude": lon,
-        "current": "temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code",
-        "daily": "temperature_2m_max,temperature_2m_min,weather_code",
+        "current": (
+            "temperature_2m,"
+            "relative_humidity_2m,"
+            "wind_speed_10m,"
+            "weather_code"
+        ),
+        "daily": (
+            "temperature_2m_max,"
+            "temperature_2m_min,"
+            "weather_code"
+        ),
         "forecast_days": 7,
         "timezone": "auto"
     }
 
-    response = session.get(url, params=params, timeout=20)
-    response.raise_for_status()
-
-    data = response.json()
-    save_cached_data(weather_cache, key, data)
-
-    return data
+    return fetch_api(
+        "weather",
+        url,
+        params,
+        weather_cache,
+        key
+    )
 
 
 def get_air_quality(lat, lon):
-    key = (round(lat, 3), round(lon, 3))
-
-    cached = get_cached_data(air_cache, key)
-
-    if cached is not None:
-        print("Air quality cache hit:", key)
-        return cached
+    key = (round(lat, 2), round(lon, 2))
 
     url = "https://air-quality-api.open-meteo.com/v1/air-quality"
 
     params = {
         "latitude": lat,
         "longitude": lon,
-        "current": "european_aqi,pm2_5,pm10,nitrogen_dioxide,ozone,sulphur_dioxide,carbon_monoxide",
+        "current": (
+            "european_aqi,pm2_5,pm10,"
+            "nitrogen_dioxide,ozone,"
+            "sulphur_dioxide,carbon_monoxide"
+        ),
         "timezone": "auto"
     }
 
-    response = session.get(url, params=params, timeout=20)
-    response.raise_for_status()
-
-    data = response.json()
-    save_cached_data(air_cache, key, data)
-
-    return data
+    return fetch_api(
+        "air_quality",
+        url,
+        params,
+        air_cache,
+        key
+    )
 
 
 @app.route("/")
@@ -98,7 +146,6 @@ def home():
 
 @app.route("/api/environment")
 def environment():
-
     try:
         lat = float(request.args.get("lat"))
         lon = float(request.args.get("lon"))
@@ -128,20 +175,24 @@ def environment():
         }), 400
 
     except requests.HTTPError as error:
-        status_code = error.response.status_code if error.response is not None else 502
+        status = (
+            error.response.status_code
+            if error.response is not None
+            else 429 if "rate-limited" in str(error)
+            else 502
+        )
 
-        print("Open-Meteo HTTP Error:", error)
-
-        if status_code == 429:
-            return jsonify({
-                "success": False,
-                "error": "The environmental data service is temporarily rate-limited. Please try again later."
-            }), 429
+        print("API HTTP Error:", error)
 
         return jsonify({
             "success": False,
-            "error": "The environmental data service returned an error."
-        }), 502
+            "error": (
+                "Environmental data is temporarily rate-limited. "
+                "Please try again after a few minutes."
+                if status == 429
+                else "The environmental data service returned an error."
+            )
+        }), status
 
     except requests.RequestException as error:
         print("API Connection Error:", error)
