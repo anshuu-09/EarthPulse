@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#060a0c">
+
+    <title>EarthPulse — Planet Intelligence</title>
+    <meta name="description" content="Explore Earth's weather, atmosphere and air quality through an interactive environmental intelligence dashboard.">
+
+    <link rel="icon" href="data:,">
+
+    <!-- Main stylesheet -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+
+    <!-- CesiumJS -->
+    <link
+        rel="stylesheet"
+        href="https://cesium.com/downloads/cesiumjs/releases/1.127/Build/Cesium/Widgets/widgets.css"
+    >
+
+    <script>
+        window.CESIUM_BASE_URL =
+            "https://cesium.com/downloads/cesiumjs/releases/1.127/Build/Cesium/";
+    </script>
+
+    <script src="https://cesium.com/downloads/cesiumjs/releases/1.127/Build/Cesium/Cesium.js"></script>
+
+    <!-- Leaflet -->
+    <link
+        rel="stylesheet"
+        href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    >
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body>
+
+    <!-- NAVIGATION -->
+    <header class="navbar">
+        <a href="/" class="logo">
+            <span class="icon icon-globe" aria-hidden="true"></span>
+            EarthPulse
+        </a>
+
+        <div class="nav-center">
+            Planet intelligence
+        </div>
+
+        <div class="live-status">
+            <span class="status-dot status-dot--live" aria-hidden="true"></span>
+            Live
+        </div>
+    </header>
+
+
+    <main class="main-container">
+
+        <!-- HERO -->
+        <section class="hero-heading">
+
+            <div>
+                <p class="eyebrow">Environmental intelligence</p>
+
+                <h1>
+                    A clearer view of <span>our planet.</span>
+                </h1>
+
+                <p class="hero-description">
+                    Explore atmospheric conditions, weather patterns
+                    and air quality across the globe.
+                </p>
+            </div>
+
+            <div class="hero-meta">
+                <span><span class="icon icon-circle-dot" aria-hidden="true"></span> Earth / 001</span>
+                <span>Live data system</span>
+            </div>
+
+        </section>
+
+
+        <!-- SEARCH -->
+        <section class="search-section">
+
+            <div class="search-box" role="search">
+                <span class="icon icon-search" aria-hidden="true"></span>
+
+                <input
+                    type="text"
+                    id="cityInput"
+                    placeholder="Search city or location..."
+                    autocomplete="off"
+                    aria-label="Search for a city or location"
+                >
+
+                <button id="searchBtn" type="submit">
+                    <span class="icon icon-chevron-right" aria-hidden="true"></span>
+                    Explore
+                </button>
+            </div>
+
+            <!-- Inline error state for search -->
+            <div id="searchError" class="error-banner" hidden>
+                <span class="icon icon-alert-triangle" aria-hidden="true"></span>
+                <span id="searchErrorText"></span>
+                <button type="button" id="searchErrorDismiss" aria-label="Dismiss error">Dismiss</button>
+            </div>
+
+        </section>
+
+
+        <!-- MAIN EARTH DASHBOARD -->
+        <section class="earth-layout">
+
+            <!-- GLOBE -->
+            <div class="globe-panel">
+
+                <div class="globe-label">
+                    <span class="status-dot status-dot--live" aria-hidden="true"></span>
+                    Interactive earth
+                </div>
+
+                <div id="globeViz"></div>
+
+                <div class="globe-instruction">
+                    Drag to rotate · Scroll to zoom
+                </div>
+
+                <div class="globe-coordinates">
+                    Planet Earth / 001
+                </div>
+
+            </div>
+
+
+            <!-- ENVIRONMENT DATA -->
+            <aside class="environment-panel">
+
+                <div class="panel-heading">
+                    <p class="eyebrow">Current conditions</p>
+                    <h2>Environment</h2>
+                </div>
+
+                <div class="location-info">
+                    <span>Selected location</span>
+                    <h3 id="cityName">Awaiting location</h3>
+                </div>
+
+
+                <!-- TEMPERATURE -->
+                <div class="metric-card">
+
+                    <div class="metric-top">
+                        <span>Temperature</span>
+                        <span class="icon icon-thermometer" aria-hidden="true"></span>
+                    </div>
+
+                    <h2 id="temperature">--°C</h2>
+
+                    <p id="weatherDescription">
+                        Search a location to begin
+                    </p>
+
+                </div>
+
+
+                <!-- HUMIDITY AND WIND -->
+                <div class="metric-grid">
+
+                    <div class="small-metric">
+                        <span>Humidity</span>
+                        <h3 id="humidity">--%</h3>
+                    </div>
+
+                    <div class="small-metric">
+                        <span>Wind speed</span>
+                        <h3 id="windSpeed">-- km/h</h3>
+                    </div>
+
+                </div>
+
+
+                <!-- AQI -->
+                <div class="aqi-card">
+
+                    <div class="metric-top">
+                        <span>Air quality index</span>
+                        <span class="icon icon-activity" aria-hidden="true"></span>
+                    </div>
+
+                    <h2 id="aqiValue">--</h2>
+
+                    <p id="aqiDescription">
+                        Awaiting air quality data
+                    </p>
+
+                </div>
+
+            </aside>
+
+        </section>
+
+
+        <!-- WEATHER FORECAST -->
+        <section class="forecast-section">
+
+            <div class="forecast-heading">
+
+                <div>
+                    <p class="eyebrow">Weather outlook</p>
+                    <h2>Seven-day forecast</h2>
+                </div>
+
+                <span
+                    class="forecast-location"
+                    id="forecastLocation"
+                >
+                    Select a location
+                </span>
+
+            </div>
+
+            <div class="forecast-grid" id="forecastGrid">
+
+                <div class="forecast-empty">
+                    Select a location to view the forecast.
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- STREET MAP -->
+        <section class="map-section">
+
+            <div class="map-heading">
+
+                <div>
+                    <p class="eyebrow">Geographic exploration</p>
+                    <h2>Location explorer</h2>
+
+                    <p class="map-description">
+                        Explore the selected area through an interactive map.
+                    </p>
+                </div>
+
+                <span class="map-location" id="mapLocation">
+                    Select a location
+                </span>
+
+            </div>
+
+
+            <div class="selected-location-panel">
+
+                <div>
+                    <span>Selected location</span>
+                    <h3 id="mapCityName">Awaiting location</h3>
+                </div>
+
+                <div>
+                    <span>Latitude</span>
+                    <h3 id="mapLatitude">--</h3>
+                </div>
+
+                <div>
+                    <span>Longitude</span>
+                    <h3 id="mapLongitude">--</h3>
+                </div>
+
+            </div>
+
+            <div id="streetMap"></div>
+
+        </section>
+
+
+        <!-- POLLUTION ANALYTICS -->
+        <section class="pollution-section">
+
+            <div class="pollution-heading">
+
+                <div>
+                    <p class="eyebrow">Atmospheric intelligence</p>
+
+                    <h2>Air quality analytics</h2>
+
+                    <p class="pollution-description">
+                        Monitor the concentration of major atmospheric pollutants.
+                    </p>
+                </div>
+
+                <div class="aqi-status" id="aqiStatus">
+                    <span class="status-dot" aria-hidden="true"></span>
+                    <span id="aqiStatusText">Awaiting data</span>
+                </div>
+
+            </div>
+
+
+            <!-- POLLUTANT GRID -->
+            <div class="pollutant-grid">
+
+                <div class="pollutant-card">
+                    <div class="pollutant-top">
+                        <span>PM2.5</span>
+                        <span class="icon icon-circle-dot" aria-hidden="true"></span>
+                    </div>
+
+                    <h3 id="pm25Value">--</h3>
+                    <p>µg/m³</p>
+
+                    <div class="pollutant-bar">
+                        <span id="pm25Bar"></span>
+                    </div>
+
+                    <small>Fine particulate matter</small>
+                </div>
+
+
+                <div class="pollutant-card">
+                    <div class="pollutant-top">
+                        <span>PM10</span>
+                        <span class="icon icon-circle-dot" aria-hidden="true"></span>
+                    </div>
+
+                    <h3 id="pm10Value">--</h3>
+                    <p>µg/m³</p>
+
+                    <div class="pollutant-bar">
+                        <span id="pm10Bar"></span>
+                    </div>
+
+                    <small>Coarse particulate matter</small>
+                </div>
+
+
+                <div class="pollutant-card">
+                    <div class="pollutant-top">
+                        <span>NO₂</span>
+                        <span class="icon icon-circle-dot" aria-hidden="true"></span>
+                    </div>
+
+                    <h3 id="no2Value">--</h3>
+                    <p>µg/m³</p>
+
+                    <div class="pollutant-bar">
+                        <span id="no2Bar"></span>
+                    </div>
+
+                    <small>Nitrogen dioxide</small>
+                </div>
+
+
+                <div class="pollutant-card">
+                    <div class="pollutant-top">
+                        <span>SO₂</span>
+                        <span class="icon icon-circle-dot" aria-hidden="true"></span>
+                    </div>
+
+                    <h3 id="so2Value">--</h3>
+                    <p>µg/m³</p>
+
+                    <div class="pollutant-bar">
+                        <span id="so2Bar"></span>
+                    </div>
+
+                    <small>Sulphur dioxide</small>
+                </div>
+
+
+                <div class="pollutant-card">
+                    <div class="pollutant-top">
+                        <span>CO</span>
+                        <span class="icon icon-circle-dot" aria-hidden="true"></span>
+                    </div>
+
+                    <h3 id="coValue">--</h3>
+                    <p>µg/m³</p>
+
+                    <div class="pollutant-bar">
+                        <span id="coBar"></span>
+                    </div>
+
+                    <small>Carbon monoxide</small>
+                </div>
+
+
+                <div class="pollutant-card">
+                    <div class="pollutant-top">
+                        <span>O₃</span>
+                        <span class="icon icon-circle-dot" aria-hidden="true"></span>
+                    </div>
+
+                    <h3 id="o3Value">--</h3>
+                    <p>µg/m³</p>
+
+                    <div class="pollutant-bar">
+                        <span id="o3Bar"></span>
+                    </div>
+
+                    <small>Ground-level ozone</small>
+                </div>
+
+            </div>
+
+
+            <!-- POLLUTION CHART -->
+            <div class="pollution-chart-panel">
+
+                <div class="chart-heading">
+
+                    <div>
+                        <p class="eyebrow">Pollutant distribution</p>
+                        <h3>Atmospheric composition</h3>
+                    </div>
+
+                    <span>Selected location data</span>
+
+                </div>
+
+                <div class="chart-container">
+                    <canvas id="pollutionChart"></canvas>
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- CLOSING SECTION -->
+        <section class="bottom-section">
+
+            <div>
+                <p class="eyebrow">A planet in motion</p>
+
+                <h2>Understand the world around you.</h2>
+
+                <p>
+                    Environmental data makes our changing planet easier to understand.
+                </p>
+            </div>
+
+            <div class="data-source">
+                <span class="icon icon-database" aria-hidden="true"></span>
+                Data source / Open-Meteo
+            </div>
+
+        </section>
+
+    </main>
+
+
+    <!-- FOOTER -->
+    <footer>
+        <span>EarthPulse</span>
+        <span>Planet Intelligence System · 2026</span>
+    </footer>
+
+
+    <!-- APPLICATION JAVASCRIPT -->
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+
+</body>
+</html>
