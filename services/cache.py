@@ -1,4 +1,4 @@
-"""Thread-safe bounded TTL cache with stale fallback and API cooldown tracking."""
+"""Thread-safe bounded TTL cache, in-flight request coalescing, and cooldowns."""
 
 import threading
 import time
@@ -8,7 +8,7 @@ from collections import OrderedDict
 class TTLCache:
     """Bounded in-memory LRU+TTL cache with optional stale retrieval."""
 
-    def __init__(self, ttl_seconds=600, max_size=256, max_stale_seconds=3600):
+    def __init__(self, ttl_seconds=600, max_size=256, max_stale_seconds=7200):
         self.ttl_seconds = ttl_seconds
         self.max_size = max_size
         self.max_stale_seconds = max_stale_seconds
@@ -64,7 +64,7 @@ class TTLCache:
 class CooldownRegistry:
     """Tracks per-upstream cooldown windows after 429 rate-limit responses."""
 
-    def __init__(self, default_cooldown=300, max_cooldown=1800):
+    def __init__(self, default_cooldown=45, max_cooldown=600):
         self.default_cooldown = default_cooldown
         self.max_cooldown = max_cooldown
         self._cooldowns = {}
@@ -82,7 +82,7 @@ class CooldownRegistry:
 
     def set_cooldown(self, name, seconds=None):
         duration = self.default_cooldown if seconds is None else seconds
-        duration = max(30, min(int(duration), self.max_cooldown))
+        duration = max(15, min(int(duration), self.max_cooldown))
         with self._lock:
             self._cooldowns[name] = time.time() + duration
         return duration
@@ -95,3 +95,40 @@ class CooldownRegistry:
                 for name, until in self._cooldowns.items()
                 if until > now
             }
+
+
+class InFlightGroup:
+    """Coalesces concurrent identical upstream requests to prevent bursting."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._inflight = {}
+
+    def run(self, key, fn):
+        with self._lock:
+            existing = self._inflight.get(key)
+            if existing is None:
+                slot = {"event": threading.Event(), "result": None, "error": None}
+                self._inflight[key] = slot
+                leader = True
+            else:
+                slot = existing
+                leader = False
+
+        if not leader:
+            slot["event"].wait(timeout=30)
+            if slot["error"] is not None:
+                raise slot["error"]
+            return slot["result"]
+
+        try:
+            res = fn()
+            slot["result"] = res
+            return res
+        except Exception as exc:
+            slot["error"] = exc
+            raise
+        finally:
+            with self._lock:
+                self._inflight.pop(key, None)
+            slot["event"].set()

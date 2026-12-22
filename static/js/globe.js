@@ -1,15 +1,17 @@
-// Interactive 3D Earth (CesiumJS) + 2D Map (Leaflet) visualization controller.
+// Interactive 3D Earth (CesiumJS) + Dark 2D Map (Leaflet) visualization controller.
 
 import { escapeHtml, getAqiStyle } from "./constants.js";
 
-function createAqiPinSvg(aqi, color, isActive = false) {
+function createAqiPinSvg(aqi, color, ink = "#ffffff", isActive = false) {
   const label = aqi != null && Number.isFinite(Number(aqi)) ? Math.round(Number(aqi)) : "·";
-  const ring = isActive ? `<circle cx="24" cy="24" r="22" fill="none" stroke="#ffffff" stroke-width="3" opacity="0.95"/>` : "";
+  const ring = isActive
+    ? `<circle cx="24" cy="24" r="22" fill="none" stroke="#2dd4bf" stroke-width="2.5" opacity="0.95"/>`
+    : "";
   const svg = `
     <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
       ${ring}
-      <circle cx="24" cy="24" r="17" fill="${color}" stroke="#ffffff" stroke-width="2.5"/>
-      <text x="24" y="29" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="13" font-weight="800" fill="#ffffff">${label}</text>
+      <circle cx="24" cy="24" r="17" fill="${color}" stroke="#070d18" stroke-width="2.5"/>
+      <text x="24" y="29" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="13" font-weight="800" fill="${ink}">${label}</text>
     </svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.trim())}`;
 }
@@ -17,7 +19,7 @@ function createAqiPinSvg(aqi, color, isActive = false) {
 export function createEarthController({ onSelectLocation, onHoverCoords }) {
   let globeViewer = null;
   let cesiumSatelliteLayer = null;
-  let cesiumLightLayer = null;
+  let cesiumDarkLayer = null;
   let cesiumRadarLayer = null;
   let cesiumSelectedEntity = null;
   const cesiumStationEntities = [];
@@ -25,12 +27,12 @@ export function createEarthController({ onSelectLocation, onHoverCoords }) {
   let streetMap = null;
   let leafletMarker = null;
   let leafletSatLayer = null;
-  let leafletLightLayer = null;
+  let leafletDarkLayer = null;
   let leafletRadarLayer = null;
   let leafletStationsGroup = null;
 
-  let currentMode = "globe"; // "globe" | "map"
-  let baseStyle = "satellite"; // "satellite" | "light"
+  let currentMode = "globe";
+  let baseStyle = "satellite"; // "satellite" | "dark"
   let markersVisible = true;
   let radarVisible = false;
   let radarTileUrl = null;
@@ -40,7 +42,7 @@ export function createEarthController({ onSelectLocation, onHoverCoords }) {
   function initGlobe() {
     const el = document.getElementById("globeViz");
     if (!el || typeof Cesium === "undefined") {
-      console.warn("CesiumJS unavailable; falling back to 2D Map.");
+      console.warn("CesiumJS unavailable; switching to 2D Map.");
       setMode("map");
       return;
     }
@@ -63,13 +65,13 @@ export function createEarthController({ onSelectLocation, onHoverCoords }) {
       });
 
       const scene = globeViewer.scene;
-      scene.backgroundColor = Cesium.Color.fromCssColorString("#050d1d");
-      scene.globe.baseColor = Cesium.Color.fromCssColorString("#0c2440");
+      scene.backgroundColor = Cesium.Color.fromCssColorString("#050a16");
+      scene.globe.baseColor = Cesium.Color.fromCssColorString("#09192e");
       scene.globe.enableLighting = lightingEnabled;
       scene.skyAtmosphere.show = true;
       scene.skyAtmosphere.hueShift = -0.02;
-      scene.skyAtmosphere.saturationShift = 0.08;
-      scene.skyAtmosphere.brightnessShift = 0.08;
+      scene.skyAtmosphere.saturationShift = 0.1;
+      scene.skyAtmosphere.brightnessShift = 0.06;
 
       cesiumSatelliteLayer = globeViewer.imageryLayers.addImageryProvider(
         new Cesium.UrlTemplateImageryProvider({
@@ -79,17 +81,17 @@ export function createEarthController({ onSelectLocation, onHoverCoords }) {
         })
       );
 
-      cesiumLightLayer = globeViewer.imageryLayers.addImageryProvider(
+      cesiumDarkLayer = globeViewer.imageryLayers.addImageryProvider(
         new Cesium.UrlTemplateImageryProvider({
-          url: "https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png",
+          url: "https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png",
           credit: "© OpenStreetMap © CARTO",
           maximumLevel: 19,
         })
       );
-      cesiumLightLayer.show = false;
+      cesiumDarkLayer.show = false;
 
       globeViewer.camera.setView({
-        destination: Cesium.Cartesian3.fromDegrees(20, 20, 19500000),
+        destination: Cesium.Cartesian3.fromDegrees(22, 20, 19000000),
       });
 
       const handler = new Cesium.ScreenSpaceEventHandler(scene.canvas);
@@ -131,7 +133,7 @@ export function createEarthController({ onSelectLocation, onHoverCoords }) {
     try {
       streetMap = L.map(el, { zoomControl: false, worldCopyJump: true }).setView([20, 10], 2);
 
-      leafletLightLayer = L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+      leafletDarkLayer = L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
         maxZoom: 19,
         attribution: "&copy; OpenStreetMap &copy; CARTO",
       });
@@ -145,9 +147,9 @@ export function createEarthController({ onSelectLocation, onHoverCoords }) {
 
       leafletMarker = L.circleMarker([lastCoords.lat, lastCoords.lon], {
         radius: 9,
-        color: "#ffffff",
+        color: "#070d18",
         weight: 3,
-        fillColor: "#0f9f78",
+        fillColor: "#2dd4bf",
         fillOpacity: 1,
       }).addTo(streetMap);
 
@@ -187,7 +189,7 @@ export function createEarthController({ onSelectLocation, onHoverCoords }) {
       if (streetMap) {
         setTimeout(() => {
           streetMap.invalidateSize();
-          streetMap.setView([lastCoords.lat, lastCoords.lon], Math.max(streetMap.getZoom(), 5));
+          streetMap.setView([lastCoords.lat, lastCoords.lon], Math.max(streetMap.getZoom(), 4));
         }, 120);
       }
     } else {
@@ -197,35 +199,32 @@ export function createEarthController({ onSelectLocation, onHoverCoords }) {
       mapBtn?.setAttribute("aria-selected", "false");
       globeBtn?.classList.add("is-active");
       globeBtn?.setAttribute("aria-selected", "true");
-      if (globeViewer) {
-        setTimeout(() => globeViewer.resize(), 120);
-      }
+      if (globeViewer) setTimeout(() => globeViewer.resize(), 120);
     }
   }
 
   function focusLocation(lat, lon, name, aqi = null, { fly = true } = {}) {
     lastCoords = { lat, lon, name };
-    const style = getAqiStyle(aqi, "eu");
+    const st = getAqiStyle(aqi, "eu");
 
     if (globeViewer && typeof Cesium !== "undefined") {
       if (cesiumSelectedEntity) {
         globeViewer.entities.remove(cesiumSelectedEntity);
       }
-      const pinImage = createAqiPinSvg(aqi, style.color || "#0f9f78", true);
       cesiumSelectedEntity = globeViewer.entities.add({
         position: Cesium.Cartesian3.fromDegrees(lon, lat),
         billboard: {
-          image: pinImage,
-          width: 42,
-          height: 42,
+          image: createAqiPinSvg(aqi, st.color, st.ink, true),
+          width: 44,
+          height: 44,
           verticalOrigin: Cesium.VerticalOrigin.CENTER,
           disableDepthTestDistance: Number.POSITIVE_INFINITY,
         },
         label: {
           text: (name || "Selected").split(",")[0],
           font: "600 13px Inter, sans-serif",
-          fillColor: Cesium.Color.WHITE,
-          outlineColor: Cesium.Color.fromCssColorString("#0b1e34"),
+          fillColor: Cesium.Color.fromCssColorString("#eef2f7"),
+          outlineColor: Cesium.Color.fromCssColorString("#070d18"),
           outlineWidth: 3,
           style: Cesium.LabelStyle.FILL_AND_OUTLINE,
           pixelOffset: new Cesium.Cartesian2(0, -32),
@@ -236,7 +235,7 @@ export function createEarthController({ onSelectLocation, onHoverCoords }) {
 
       if (fly) {
         globeViewer.camera.flyTo({
-          destination: Cesium.Cartesian3.fromDegrees(lon, lat, 3200000),
+          destination: Cesium.Cartesian3.fromDegrees(lon, lat, 3400000),
           duration: 1.8,
         });
       }
@@ -244,12 +243,12 @@ export function createEarthController({ onSelectLocation, onHoverCoords }) {
 
     if (streetMap && leafletMarker) {
       leafletMarker.setLatLng([lat, lon]);
-      leafletMarker.setStyle({ fillColor: style.color || "#0f9f78" });
+      leafletMarker.setStyle({ fillColor: st.color });
       leafletMarker.bindPopup(
-        `<strong>${escapeHtml(name || "Selected location")}</strong><br>EU AQI: ${aqi != null ? Math.round(aqi) : "--"} (${style.label})`
+        `<strong>${escapeHtml(name || "Selected location")}</strong><br>EU AQI: ${aqi != null ? Math.round(aqi) : "--"} (${st.label})`
       );
       if (fly && currentMode === "map") {
-        streetMap.flyTo([lat, lon], 9, { duration: 1.2 });
+        streetMap.flyTo([lat, lon], 8, { duration: 1.2 });
       }
     }
   }
@@ -265,20 +264,20 @@ export function createEarthController({ onSelectLocation, onHoverCoords }) {
           show: markersVisible,
           position: Cesium.Cartesian3.fromDegrees(s.lon, s.lat),
           billboard: {
-            image: createAqiPinSvg(s.european_aqi, st.color, false),
-            width: 32,
-            height: 32,
+            image: createAqiPinSvg(s.european_aqi, st.color, st.ink, false),
+            width: 30,
+            height: 30,
             verticalOrigin: Cesium.VerticalOrigin.CENTER,
             disableDepthTestDistance: 1.5e7,
           },
           label: {
             text: s.short || s.name,
             font: "600 11px Inter, sans-serif",
-            fillColor: Cesium.Color.WHITE,
-            outlineColor: Cesium.Color.fromCssColorString("#0b1e34"),
+            fillColor: Cesium.Color.fromCssColorString("#e2e8f0"),
+            outlineColor: Cesium.Color.fromCssColorString("#070d18"),
             outlineWidth: 3,
             style: Cesium.LabelStyle.FILL_AND_OUTLINE,
-            pixelOffset: new Cesium.Cartesian2(0, -24),
+            pixelOffset: new Cesium.Cartesian2(0, -23),
             distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 1.4e7),
           },
         });
@@ -293,7 +292,7 @@ export function createEarthController({ onSelectLocation, onHoverCoords }) {
         const st = getAqiStyle(s.european_aqi, "eu");
         const icon = L.divIcon({
           className: "ep-leaflet-pin",
-          html: `<div style="width:28px;height:28px;border-radius:50%;background:${st.color};border:2px solid #fff;color:#fff;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;box-shadow:0 3px 10px rgba(0,0,0,0.3);">${s.european_aqi != null ? Math.round(s.european_aqi) : "·"}</div>`,
+          html: `<div style="width:28px;height:28px;border-radius:50%;background:${st.color};border:2px solid #070d18;color:${st.ink};display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;box-shadow:0 3px 10px rgba(0,0,0,0.45);">${s.european_aqi != null ? Math.round(s.european_aqi) : "·"}</div>`,
           iconSize: [28, 28],
           iconAnchor: [14, 14],
         });
@@ -303,9 +302,7 @@ export function createEarthController({ onSelectLocation, onHoverCoords }) {
         m.bindTooltip(`${s.short}: AQI ${s.european_aqi != null ? Math.round(s.european_aqi) : "--"} (${st.label})`, { direction: "top", offset: [0, -14] });
         leafletStationsGroup.addLayer(m);
       });
-      if (!markersVisible) {
-        streetMap.removeLayer(leafletStationsGroup);
-      }
+      if (!markersVisible) streetMap.removeLayer(leafletStationsGroup);
     }
   }
 
@@ -360,18 +357,18 @@ export function createEarthController({ onSelectLocation, onHoverCoords }) {
   }
 
   function toggleBaseStyle() {
-    baseStyle = baseStyle === "satellite" ? "light" : "satellite";
-    if (cesiumSatelliteLayer && cesiumLightLayer) {
+    baseStyle = baseStyle === "satellite" ? "dark" : "satellite";
+    if (cesiumSatelliteLayer && cesiumDarkLayer) {
       cesiumSatelliteLayer.show = baseStyle === "satellite";
-      cesiumLightLayer.show = baseStyle === "light";
+      cesiumDarkLayer.show = baseStyle === "dark";
     }
-    if (streetMap && leafletSatLayer && leafletLightLayer) {
+    if (streetMap && leafletSatLayer && leafletDarkLayer) {
       if (baseStyle === "satellite") {
-        streetMap.removeLayer(leafletLightLayer);
+        streetMap.removeLayer(leafletDarkLayer);
         leafletSatLayer.addTo(streetMap);
       } else {
         streetMap.removeLayer(leafletSatLayer);
-        leafletLightLayer.addTo(streetMap);
+        leafletDarkLayer.addTo(streetMap);
       }
       if (leafletRadarLayer) leafletRadarLayer.bringToFront();
     }
@@ -380,9 +377,7 @@ export function createEarthController({ onSelectLocation, onHoverCoords }) {
 
   function toggleLighting() {
     lightingEnabled = !lightingEnabled;
-    if (globeViewer) {
-      globeViewer.scene.globe.enableLighting = lightingEnabled;
-    }
+    if (globeViewer) globeViewer.scene.globe.enableLighting = lightingEnabled;
     return lightingEnabled;
   }
 
@@ -409,7 +404,7 @@ export function createEarthController({ onSelectLocation, onHoverCoords }) {
       streetMap.flyTo([20, 10], 2, { duration: 1.0 });
     } else if (globeViewer && typeof Cesium !== "undefined") {
       globeViewer.camera.flyTo({
-        destination: Cesium.Cartesian3.fromDegrees(20, 20, 19500000),
+        destination: Cesium.Cartesian3.fromDegrees(22, 20, 19000000),
         duration: 1.4,
       });
     }

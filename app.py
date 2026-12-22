@@ -10,7 +10,7 @@ import threading
 from flask import Flask, Response, jsonify, render_template, request
 import requests
 
-from services.cache import CooldownRegistry, TTLCache
+from services.cache import CooldownRegistry, InFlightGroup, TTLCache
 from services.intelligence import (
     WEATHER_CODES,
     WHO_GUIDELINES,
@@ -22,6 +22,8 @@ from services.intelligence import (
 )
 
 app = Flask(__name__)
+app.config["TEMPLATES_AUTO_RELOAD"] = True
+app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 0
 
 # ==========================================
 # CONFIGURATION & CACHES
@@ -29,20 +31,20 @@ app = Flask(__name__)
 
 START_TIME = time.time()
 
-weather_cache = TTLCache(ttl_seconds=600, max_size=256, max_stale_seconds=7200)
-air_cache = TTLCache(ttl_seconds=600, max_size=256, max_stale_seconds=7200)
+weather_cache = TTLCache(ttl_seconds=600, max_size=256, max_stale_seconds=14400)
+air_cache = TTLCache(ttl_seconds=600, max_size=256, max_stale_seconds=14400)
 search_cache = TTLCache(ttl_seconds=3600, max_size=256, max_stale_seconds=86400)
 reverse_cache = TTLCache(ttl_seconds=86400, max_size=512, max_stale_seconds=604800)
 history_cache = TTLCache(ttl_seconds=3600, max_size=128, max_stale_seconds=21600)
-featured_cache = TTLCache(ttl_seconds=900, max_size=4, max_stale_seconds=7200)
+featured_cache = TTLCache(ttl_seconds=900, max_size=4, max_stale_seconds=14400)
 radar_cache = TTLCache(ttl_seconds=300, max_size=4, max_stale_seconds=1800)
 
-cooldowns = CooldownRegistry(default_cooldown=300, max_cooldown=1800)
-
-_thread_local = threading.local()
+cooldowns = CooldownRegistry(default_cooldown=45, max_cooldown=600)
+inflight = InFlightGroup()
 
 REQUEST_HEADERS = {
-    "User-Agent": "EarthPulse/2.0 (Environmental Intelligence Platform)"
+    "User-Agent": "EarthPulse/2.1 (Environmental Intelligence Platform)",
+    "Connection": "close",
 }
 
 FEATURED_CITIES = [
@@ -61,14 +63,6 @@ FEATURED_CITIES = [
 ]
 
 
-def _get_session():
-    if not hasattr(_thread_local, "session"):
-        s = requests.Session()
-        s.headers.update(REQUEST_HEADERS)
-        _thread_local.session = s
-    return _thread_local.session
-
-
 def _utc_iso():
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
@@ -81,7 +75,7 @@ class APIError(Exception):
 
 
 # ==========================================
-# SECURITY & RESPONSE HEADERS
+# SECURITY & CACHE HEADERS
 # ==========================================
 
 @app.after_request
@@ -89,11 +83,14 @@ def add_headers(response):
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    # Ensure HTML/JS/CSS always reflect live updates without stale mix-and-match assets
+    if response.mimetype in ("text/html", "text/css", "application/javascript", "text/javascript"):
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
     return response
 
 
 # ==========================================
-# VALIDATION & FETCH HELPERS
+# VALIDATION & RESILIENT FETCH HELPERS
 # ==========================================
 
 def parse_coordinates(lat_raw, lon_raw):
@@ -110,59 +107,102 @@ def parse_coordinates(lat_raw, lon_raw):
     return lat, lon
 
 
+def _coord_key(lat, lon):
+    return (round(float(lat), 2), round(float(lon), 2))
+
+
+def _do_http_get(url, params, timeout=18, retries=2):
+    """Execute GET with fresh connections and retry on transient socket/5xx errors.
+
+    Using Connection: close avoids RemoteDisconnected errors when Open-Meteo
+    drops idle keep-alive sockets between requests.
+    """
+    last_exc = None
+    for attempt in range(retries + 1):
+        try:
+            resp = requests.get(
+                url,
+                params=params,
+                headers=REQUEST_HEADERS,
+                timeout=timeout,
+            )
+            if resp.status_code in (502, 503, 504) and attempt < retries:
+                time.sleep(0.35 * (attempt + 1))
+                continue
+            return resp
+        except (requests.ConnectionError, requests.Timeout) as exc:
+            last_exc = exc
+            if attempt < retries:
+                time.sleep(0.35 * (attempt + 1))
+                continue
+            raise
+    if last_exc:
+        raise last_exc
+
+
 def fetch_json(api_name, url, params, cache, key, timeout=18):
-    """Fetch JSON from an upstream API with TTL cache, cooldown, and stale fallback."""
+    """Fetch JSON with TTL cache, single-flight coalescing, retries, and stale fallback."""
     cached, hit, fetched_at = cache.get(key, allow_stale=False)
     if hit and cached is not None:
         return cached, True, fetched_at, False
 
-    if cooldowns.is_limited(api_name):
-        stale, s_hit, s_fetched = cache.get(key, allow_stale=True)
-        if s_hit and stale is not None:
-            return stale, True, s_fetched, True
-        wait_s = cooldowns.remaining_seconds(api_name)
-        raise APIError(
-            f"{api_name} service is temporarily rate-limited. Retry in ~{wait_s}s.",
-            429,
-        )
+    def _work():
+        # Double-check cache after winning single-flight lock
+        c2, h2, f2 = cache.get(key, allow_stale=False)
+        if h2 and c2 is not None:
+            return c2, True, f2, False
 
-    try:
-        resp = _get_session().get(url, params=params, timeout=timeout)
-
-        if resp.status_code == 429:
-            retry_after = resp.headers.get("Retry-After")
-            try:
-                wait_s = int(retry_after)
-            except (TypeError, ValueError):
-                wait_s = None
-            cooldowns.set_cooldown(api_name, wait_s)
+        if cooldowns.is_limited(api_name):
             stale, s_hit, s_fetched = cache.get(key, allow_stale=True)
             if s_hit and stale is not None:
                 return stale, True, s_fetched, True
+            wait_s = cooldowns.remaining_seconds(api_name)
             raise APIError(
-                f"{api_name} service is rate-limited. Please try again shortly.",
+                f"{api_name} service is temporarily rate-limited. Retry in ~{wait_s}s.",
                 429,
             )
 
-        resp.raise_for_status()
-        data = resp.json()
-        now_iso = _utc_iso()
-        cache.set(key, data, fetched_at=now_iso)
-        return data, False, now_iso, False
+        try:
+            resp = _do_http_get(url, params, timeout=timeout, retries=2)
 
-    except APIError:
-        raise
-    except requests.Timeout:
-        stale, s_hit, s_fetched = cache.get(key, allow_stale=True)
-        if s_hit and stale is not None:
-            return stale, True, s_fetched, True
-        raise APIError(f"{api_name} service timed out.", 504)
-    except (requests.RequestException, ValueError) as exc:
-        print(f"[{api_name}] upstream error: {exc}")
-        stale, s_hit, s_fetched = cache.get(key, allow_stale=True)
-        if s_hit and stale is not None:
-            return stale, True, s_fetched, True
-        raise APIError(f"Unable to reach {api_name} service.", 502)
+            if resp.status_code == 429:
+                retry_after = resp.headers.get("Retry-After")
+                try:
+                    wait_s = int(retry_after)
+                except (TypeError, ValueError):
+                    wait_s = None
+                applied = cooldowns.set_cooldown(api_name, wait_s)
+                print(f"[{api_name}] 429 rate-limited; cooldown set to {applied}s")
+                stale, s_hit, s_fetched = cache.get(key, allow_stale=True)
+                if s_hit and stale is not None:
+                    return stale, True, s_fetched, True
+                raise APIError(
+                    f"{api_name} service is rate-limited. Please retry in ~{applied}s.",
+                    429,
+                )
+
+            resp.raise_for_status()
+            data = resp.json()
+            now_iso = _utc_iso()
+            cache.set(key, data, fetched_at=now_iso)
+            return data, False, now_iso, False
+
+        except APIError:
+            raise
+        except requests.Timeout:
+            stale, s_hit, s_fetched = cache.get(key, allow_stale=True)
+            if s_hit and stale is not None:
+                return stale, True, s_fetched, True
+            print(f"[{api_name}] timeout after retries")
+            raise APIError(f"{api_name} service timed out.", 504)
+        except (requests.RequestException, ValueError) as exc:
+            stale, s_hit, s_fetched = cache.get(key, allow_stale=True)
+            if s_hit and stale is not None:
+                return stale, True, s_fetched, True
+            print(f"[{api_name}] upstream error: {exc}")
+            raise APIError(f"Unable to reach {api_name} service.", 502)
+
+    return inflight.run((api_name, key), _work)
 
 
 # ==========================================
@@ -230,10 +270,12 @@ AIR_HOURLY_FIELDS = (
     "nitrogen_dioxide"
 )
 
+WEATHER_URL = "https://api.open-meteo.com/v1/forecast"
+AIR_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
+
 
 def get_weather(lat, lon):
-    key = (round(lat, 2), round(lon, 2))
-    url = "https://api.open-meteo.com/v1/forecast"
+    key = _coord_key(lat, lon)
     params = {
         "latitude": lat,
         "longitude": lon,
@@ -243,12 +285,11 @@ def get_weather(lat, lon):
         "forecast_days": 7,
         "timezone": "auto",
     }
-    return fetch_json("weather", url, params, weather_cache, key)
+    return fetch_json("weather", WEATHER_URL, params, weather_cache, key)
 
 
 def get_air_quality(lat, lon):
-    key = (round(lat, 2), round(lon, 2))
-    url = "https://air-quality-api.open-meteo.com/v1/air-quality"
+    key = _coord_key(lat, lon)
     params = {
         "latitude": lat,
         "longitude": lon,
@@ -258,43 +299,71 @@ def get_air_quality(lat, lon):
         "forecast_days": 2,
         "timezone": "auto",
     }
-    return fetch_json("air_quality", url, params, air_cache, key)
+    return fetch_json("air_quality", AIR_URL, params, air_cache, key)
 
 
-def build_environment_payload(lat, lon):
-    """Fetch weather + air quality independently and assemble enriched payload."""
-    weather_data = None
-    air_data = None
-    errors = {}
-    cache_info = {}
+def _fetch_batch_into_cache(api_name, url, coords, extra_params, cache):
+    """Fetch multiple uncached coordinates in a single Open-Meteo call and seed per-city cache."""
+    results = {}
+    missing = []
+    meta = {}
 
-    try:
-        weather_data, w_cached, w_fetched, w_stale = get_weather(lat, lon)
-        cache_info["weather"] = {"cached": w_cached, "stale": w_stale, "fetched_at": w_fetched}
-    except APIError as err:
-        errors["weather"] = err.message
+    for lat, lon in coords:
+        key = _coord_key(lat, lon)
+        cached, hit, fetched_at = cache.get(key, allow_stale=False)
+        if hit and cached is not None:
+            results[key] = cached
+            meta[key] = {"cached": True, "stale": False, "fetched_at": fetched_at}
+        else:
+            if key not in [m[0] for m in missing]:
+                missing.append((key, lat, lon))
 
-    try:
-        air_data, a_cached, a_fetched, a_stale = get_air_quality(lat, lon)
-        cache_info["air_quality"] = {"cached": a_cached, "stale": a_stale, "fetched_at": a_fetched}
-    except APIError as err:
-        errors["air_quality"] = err.message
+    if missing and not cooldowns.is_limited(api_name):
+        lats = ",".join(str(item[1]) for item in missing)
+        lons = ",".join(str(item[2]) for item in missing)
+        params = {"latitude": lats, "longitude": lons, **extra_params}
+        try:
+            resp = _do_http_get(url, params, timeout=20, retries=2)
+            if resp.status_code == 429:
+                retry_after = resp.headers.get("Retry-After")
+                try:
+                    wait_s = int(retry_after)
+                except (TypeError, ValueError):
+                    wait_s = None
+                cooldowns.set_cooldown(api_name, wait_s)
+            else:
+                resp.raise_for_status()
+                raw = resp.json()
+                raw_list = raw if isinstance(raw, list) else [raw]
+                now_iso = _utc_iso()
+                for idx, (key, _lat, _lon) in enumerate(missing):
+                    if idx < len(raw_list) and isinstance(raw_list[idx], dict):
+                        cache.set(key, raw_list[idx], fetched_at=now_iso)
+                        results[key] = raw_list[idx]
+                        meta[key] = {"cached": False, "stale": False, "fetched_at": now_iso}
+        except (requests.RequestException, ValueError) as exc:
+            print(f"[{api_name}] batch error: {exc}")
 
-    if weather_data is None and air_data is None:
-        is_rl = any("rate-limited" in msg.lower() for msg in errors.values())
-        return {
-            "success": False,
-            "errors": errors,
-            "error": "Environmental data is temporarily unavailable. Please try again shortly.",
-        }, (429 if is_rl else 502)
+    # Fall back to stale cache entries for any still-missing coordinate
+    for lat, lon in coords:
+        key = _coord_key(lat, lon)
+        if key not in results:
+            stale, s_hit, s_fetched = cache.get(key, allow_stale=True)
+            if s_hit and stale is not None:
+                results[key] = stale
+                meta[key] = {"cached": True, "stale": True, "fetched_at": s_fetched}
 
+    return results, meta
+
+
+def _assemble_environment_payload(lat, lon, weather_data, air_data, errors, cache_info):
     current_weather = weather_data.get("current", {}) if weather_data else {}
     daily_forecast = weather_data.get("daily", {}) if weather_data else {}
     hourly_weather = weather_data.get("hourly", {}) if weather_data else {}
     current_air = air_data.get("current", {}) if air_data else {}
     hourly_air = air_data.get("hourly", {}) if air_data else {}
 
-    # Limit hourly weather slice to next 48 hours from current time when available
+    # Limit hourly weather slice to next 48 hours from current time
     hw_times = hourly_weather.get("time") or []
     cw_time = current_weather.get("time")
     start_idx = 0
@@ -319,7 +388,7 @@ def build_environment_payload(lat, lon):
     w_code = current_weather.get("weather_code")
     w_meta = WEATHER_CODES.get(w_code, {"label": "Unavailable", "category": "unknown"})
 
-    payload = {
+    return {
         "success": True,
         "latitude": round(lat, 5),
         "longitude": round(lon, 5),
@@ -351,7 +420,36 @@ def build_environment_payload(lat, lon):
         },
         "errors": errors,
     }
-    return payload, 200
+
+
+def build_environment_payload(lat, lon):
+    """Fetch weather + air quality independently and assemble enriched payload."""
+    weather_data = None
+    air_data = None
+    errors = {}
+    cache_info = {}
+
+    try:
+        weather_data, w_cached, w_fetched, w_stale = get_weather(lat, lon)
+        cache_info["weather"] = {"cached": w_cached, "stale": w_stale, "fetched_at": w_fetched}
+    except APIError as err:
+        errors["weather"] = err.message
+
+    try:
+        air_data, a_cached, a_fetched, a_stale = get_air_quality(lat, lon)
+        cache_info["air_quality"] = {"cached": a_cached, "stale": a_stale, "fetched_at": a_fetched}
+    except APIError as err:
+        errors["air_quality"] = err.message
+
+    if weather_data is None and air_data is None:
+        is_rl = any("rate-limited" in msg.lower() for msg in errors.values())
+        return {
+            "success": False,
+            "errors": errors,
+            "error": "Environmental data is temporarily unavailable. Please try again shortly.",
+        }, (429 if is_rl else 502)
+
+    return _assemble_environment_payload(lat, lon, weather_data, air_data, errors, cache_info), 200
 
 
 # ==========================================
@@ -368,7 +466,7 @@ def health():
     return jsonify({
         "status": "ok",
         "service": "EarthPulse",
-        "version": "2.0",
+        "version": "2.1",
         "uptime_seconds": round(time.time() - START_TIME),
         "timestamp": _utc_iso(),
         "caches": {
@@ -457,7 +555,7 @@ def reverse_geocode():
     except ValueError as err:
         return jsonify({"success": False, "error": str(err)}), 400
 
-    key = (round(lat, 2), round(lon, 2))
+    key = _coord_key(lat, lon)
     fallback_name = f"{abs(lat):.2f}°{'N' if lat >= 0 else 'S'}, {abs(lon):.2f}°{'E' if lon >= 0 else 'W'}"
 
     try:
@@ -505,7 +603,7 @@ def reverse_geocode():
 
 @app.route("/api/history")
 def historical_data():
-    """Return real historical daily weather (Archive API) and recent air quality."""
+    """Return real historical daily weather (ERA5 Archive) and recent 7d air quality."""
     try:
         lat, lon = parse_coordinates(request.args.get("lat"), request.args.get("lon"))
     except ValueError as err:
@@ -517,10 +615,9 @@ def historical_data():
         days = 14
     days = max(7, min(days, 30))
 
-    # Open-Meteo Archive API settles ~2 days behind UTC today
     end_date = (datetime.now(timezone.utc) - timedelta(days=2)).date()
     start_date = end_date - timedelta(days=days - 1)
-    key = (round(lat, 2), round(lon, 2), days, end_date.isoformat())
+    key = (_coord_key(lat, lon), days, end_date.isoformat())
 
     weather_history = None
     air_history = None
@@ -557,11 +654,10 @@ def historical_data():
         errors["weather_history"] = err.message
         weather_history = {"available": False, "error": err.message}
 
-    # Recent past 7 days of hourly air quality aggregated to daily means
     try:
         aq_data, aq_cached, aq_fetched, aq_stale = fetch_json(
             "air_quality_history",
-            "https://air-quality-api.open-meteo.com/v1/air-quality",
+            AIR_URL,
             {
                 "latitude": lat,
                 "longitude": lon,
@@ -571,7 +667,7 @@ def historical_data():
                 "timezone": "auto",
             },
             history_cache,
-            ("air_hist", round(lat, 2), round(lon, 2), datetime.now(timezone.utc).date().isoformat()),
+            ("air_hist", _coord_key(lat, lon), datetime.now(timezone.utc).date().isoformat()),
             timeout=20,
         )
         hourly = (aq_data or {}).get("hourly", {})
@@ -631,7 +727,7 @@ def featured_stations():
     try:
         w_raw, w_cached, w_fetched, _ = fetch_json(
             "weather",
-            "https://api.open-meteo.com/v1/forecast",
+            WEATHER_URL,
             {
                 "latitude": lats,
                 "longitude": lons,
@@ -651,7 +747,7 @@ def featured_stations():
     try:
         a_raw, a_cached, _, _ = fetch_json(
             "air_quality",
-            "https://air-quality-api.open-meteo.com/v1/air-quality",
+            AIR_URL,
             {
                 "latitude": lats,
                 "longitude": lons,
@@ -704,7 +800,7 @@ def featured_stations():
 
 @app.route("/api/compare")
 def compare_locations():
-    """Compare 2-4 locations using real cached environmental data."""
+    """Compare 2-4 locations using cache-first batched Open-Meteo requests."""
     raw = (request.args.get("locations") or "").strip()
     if not raw:
         return jsonify({"success": False, "error": "Provide 2 to 4 locations as lat,lon|lat,lon."}), 400
@@ -723,29 +819,71 @@ def compare_locations():
         except ValueError as err:
             return jsonify({"success": False, "error": str(err)}), 400
 
+    weather_map, weather_meta = _fetch_batch_into_cache(
+        "weather",
+        WEATHER_URL,
+        coords,
+        {
+            "current": WEATHER_CURRENT_FIELDS,
+            "hourly": WEATHER_HOURLY_FIELDS,
+            "daily": WEATHER_DAILY_FIELDS,
+            "forecast_days": 7,
+            "timezone": "auto",
+        },
+        weather_cache,
+    )
+
+    air_map, air_meta = _fetch_batch_into_cache(
+        "air_quality",
+        AIR_URL,
+        coords,
+        {
+            "current": AIR_CURRENT_FIELDS,
+            "hourly": AIR_HOURLY_FIELDS,
+            "past_days": 1,
+            "forecast_days": 2,
+            "timezone": "auto",
+        },
+        air_cache,
+    )
+
     results = []
     for lat, lon in coords:
-        payload, status = build_environment_payload(lat, lon)
-        if status == 200 and payload.get("success"):
-            results.append({
-                "latitude": payload["latitude"],
-                "longitude": payload["longitude"],
-                "weather": payload["weather"],
-                "weather_meta": payload["weather_meta"],
-                "air_quality": payload["air_quality"],
-                "aqi_classification": payload["aqi_classification"],
-                "dominant_pollutant": payload["dominant_pollutant"],
-                "health_indicator": payload["health_indicator"],
-                "forecast": payload["forecast"],
-                "alerts_count": len(payload["alerts"]),
-                "timezone": payload["metadata"]["timezone"],
-            })
-        else:
+        key = _coord_key(lat, lon)
+        w_data = weather_map.get(key)
+        a_data = air_map.get(key)
+        if w_data is None and a_data is None:
             results.append({
                 "latitude": round(lat, 5),
                 "longitude": round(lon, 5),
-                "error": payload.get("error", "Unavailable"),
+                "error": "Environmental data temporarily unavailable for this location.",
             })
+            continue
+
+        errs = {}
+        if w_data is None:
+            errs["weather"] = "Weather data unavailable."
+        if a_data is None:
+            errs["air_quality"] = "Air quality data unavailable."
+
+        c_info = {
+            "weather": weather_meta.get(key),
+            "air_quality": air_meta.get(key),
+        }
+        payload = _assemble_environment_payload(lat, lon, w_data, a_data, errs, c_info)
+        results.append({
+            "latitude": payload["latitude"],
+            "longitude": payload["longitude"],
+            "weather": payload["weather"],
+            "weather_meta": payload["weather_meta"],
+            "air_quality": payload["air_quality"],
+            "aqi_classification": payload["aqi_classification"],
+            "dominant_pollutant": payload["dominant_pollutant"],
+            "health_indicator": payload["health_indicator"],
+            "alerts_count": len(payload["alerts"]),
+            "timezone": payload["metadata"]["timezone"],
+            "errors": errs,
+        })
 
     return jsonify({
         "success": any("error" not in r for r in results),
@@ -781,15 +919,6 @@ def radar_metadata():
             "time": latest.get("time"),
             "time_iso": datetime.fromtimestamp(latest["time"], tz=timezone.utc).isoformat().replace("+00:00", "Z") if latest.get("time") else None,
             "tile_url": f"{host}{latest['path']}/256/{{z}}/{{x}}/{{y}}/2/1_1.png",
-            "frames": [
-                {
-                    "time": f.get("time"),
-                    "path": f.get("path"),
-                    "tile_url": f"{host}{f['path']}/256/{{z}}/{{x}}/{{y}}/2/1_1.png",
-                }
-                for f in past[-4:]
-                if f.get("path")
-            ],
             "cached": cached,
             "stale": stale,
             "fetched_at": fetched_at,
@@ -822,7 +951,13 @@ def export_report():
     if fmt == "json":
         report = {
             "report_title": f"EarthPulse Environmental Report — {name}",
-            "location": {"name": name, "latitude": payload["latitude"], "longitude": payload["longitude"], "timezone": payload["metadata"]["timezone"], "elevation_m": payload["metadata"]["elevation_m"]},
+            "location": {
+                "name": name,
+                "latitude": payload["latitude"],
+                "longitude": payload["longitude"],
+                "timezone": payload["metadata"]["timezone"],
+                "elevation_m": payload["metadata"]["elevation_m"],
+            },
             "generated_at": payload["metadata"]["fetched_at"],
             "environmental_health_indicator": payload["health_indicator"],
             "current_weather": payload["weather"],
@@ -889,7 +1024,6 @@ def export_report():
             headers={"Content-Disposition": f'attachment; filename="earthpulse_{slug}_{date_tag}.csv"'},
         )
 
-    # Markdown format
     w = payload["weather"]
     a = payload["air_quality"]
     hi = payload["health_indicator"]

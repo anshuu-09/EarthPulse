@@ -3,14 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#f4f8f7">
+    <meta name="theme-color" content="#070d18">
+    <meta name="color-scheme" content="dark">
 
-    <title>EarthPulse — Environmental Intelligence Platform</title>
-    <meta name="description" content="Explore live weather, air quality, atmospheric forecasts, historical trends, and multi-city environmental comparisons on an interactive 3D Earth.">
+    <title>EarthPulse — Environmental Intelligence</title>
+    <meta name="description" content="Explore real-time weather, air quality, atmospheric forecasts, historical trends, and city comparisons on an interactive 3D Earth.">
 
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%230b1e34'/%3E%3Cpath d='M16 6a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 3a7 7 0 0 1 6.7 5h-4.1c-.4-2.1-1.3-3.9-2.6-5zm0 14c-1.3-1.1-2.2-2.9-2.6-5h5.2c-.4 2.1-1.3 3.9-2.6 5z' fill='%2310b981'/%3E%3C/svg%3E">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%230c1a2e'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%232dd4bf' stroke-width='2'/%3E%3Cpath d='M9.5 16h3l2-4 2.5 8 2-4h3.5' fill='none' stroke='%2338bdf8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 
-    <!-- Fonts -->
+    <!-- Typography -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -26,58 +27,43 @@
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
 
-    <!-- Chart.js (pinned) -->
+    <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js" defer></script>
 
-    <!-- Application Styles -->
+    <!-- Styles -->
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 
 <body>
     <a class="skip-link" href="#mainContent">Skip to main content</a>
 
-    <!-- NAVIGATION -->
+    <!-- MINIMAL NAVIGATION -->
     <header class="navbar" id="topNav">
         <div class="navbar-inner">
             <a href="#overview" class="brand" aria-label="EarthPulse Home">
                 <span class="brand-mark" aria-hidden="true">
                     <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <rect width="28" height="28" rx="9" fill="url(#epGrad)"/>
-                        <circle cx="14" cy="14" r="7.5" stroke="#fff" stroke-width="1.6" stroke-opacity="0.9"/>
-                        <path d="M8.5 14.5h2.6l1.6-3.2 2.2 6.4 1.7-3.2h2.9" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
-                        <defs>
-                            <linearGradient id="epGrad" x1="0" y1="0" x2="28" y2="28" gradientUnits="userSpaceOnUse">
-                                <stop stop-color="#0f9f78"/>
-                                <stop offset="1" stop-color="#0284c7"/>
-                            </linearGradient>
-                        </defs>
+                        <rect width="28" height="28" rx="8" fill="#0f2238" stroke="rgba(45,212,191,0.38)" stroke-width="1"/>
+                        <circle cx="14" cy="14" r="7.5" stroke="#2dd4bf" stroke-width="1.5" stroke-opacity="0.85"/>
+                        <path d="M8.5 14h2.5l1.6-3.2 2.2 6.4 1.7-3.2h3" stroke="#38bdf8" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
                     </svg>
                 </span>
                 <span class="brand-text">Earth<strong>Pulse</strong></span>
             </a>
 
             <nav class="nav-links" aria-label="Primary">
-                <a href="#overview" class="nav-link is-active">Overview</a>
+                <a href="#overview" class="nav-link is-active">Explore</a>
                 <a href="#analytics" class="nav-link">Analytics</a>
                 <a href="#insights" class="nav-link">Insights</a>
                 <a href="#compare" class="nav-link">Compare</a>
-                <a href="#explorer" class="nav-link">Explorer</a>
             </nav>
 
             <div class="nav-actions">
-                <div class="status-pill" id="liveDataPill" title="Live Open-Meteo environmental data feed">
-                    <span class="pulse-dot" aria-hidden="true"></span>
-                    <span id="liveDataPillText">Connecting…</span>
+                <div class="status-pill" id="liveDataPill" title="Open-Meteo environmental feed status">
+                    <span class="pulse-dot" id="liveDot" aria-hidden="true"></span>
+                    <span id="liveDataPillText">Live</span>
                 </div>
-                <button type="button" class="btn btn-ghost btn-sm" id="locateMeBtn" title="Use your device location">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                        <circle cx="12" cy="12" r="3"/>
-                        <path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>
-                        <circle cx="12" cy="12" r="7"/>
-                    </svg>
-                    <span class="btn-label">My Location</span>
-                </button>
-                <button type="button" class="btn btn-primary btn-sm" id="openReportBtn">
+                <button type="button" class="btn btn-accent btn-sm" id="openReportBtn">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
                         <polyline points="14 2 14 8 20 8"/>
@@ -86,7 +72,7 @@
                     </svg>
                     <span>Report</span>
                 </button>
-                <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle navigation" aria-expanded="false">
+                <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle menu" aria-expanded="false">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <line x1="4" y1="7" x2="20" y2="7"/>
                         <line x1="4" y1="12" x2="20" y2="12"/>
@@ -96,29 +82,27 @@
             </div>
         </div>
         <div class="mobile-nav" id="mobileNav" hidden>
-            <a href="#overview">Overview</a>
+            <a href="#overview">Explore</a>
             <a href="#analytics">Analytics</a>
             <a href="#insights">Insights</a>
             <a href="#compare">Compare</a>
-            <a href="#explorer">Explorer</a>
+            <a href="#explorer">Locations</a>
         </div>
     </header>
 
     <main id="mainContent" class="page-shell">
 
-        <!-- HERO & SEARCH -->
+        <!-- HERO + SEARCH + INTERACTIVE EARTH -->
         <section id="overview" class="hero-section">
-            <div class="hero-top">
-                <div class="hero-copy">
-                    <p class="eyebrow">Environmental Intelligence Platform</p>
-                    <h1>Atmospheric clarity, <span>grounded in live data.</span></h1>
-                    <p class="hero-subtitle">
-                        Monitor real-time weather, European &amp; US air quality, pollutant guidelines, and 7-day forecasts across an interactive 3D Earth.
-                    </p>
-                </div>
+            <div class="hero-intro">
+                <p class="eyebrow">Environmental Intelligence</p>
+                <h1>Planetary weather &amp; <span>air quality, live.</span></h1>
+                <p class="hero-subtitle">
+                    Search any city or click anywhere on Earth to inspect real-time atmospheric conditions, pollutant levels, and forecasts.
+                </p>
 
-                <!-- Unified Search with Autocomplete -->
-                <div class="search-panel">
+                <!-- Search Bar -->
+                <div class="search-wrap">
                     <form class="search-bar" id="searchForm" role="search" autocomplete="off">
                         <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                             <circle cx="11" cy="11" r="8"/>
@@ -133,294 +117,234 @@
                             aria-controls="searchSuggestions"
                             aria-expanded="false"
                         >
-                        <button type="button" class="search-clear" id="searchClearBtn" aria-label="Clear search" hidden>&times;</button>
-                        <button type="submit" class="btn btn-primary" id="searchBtn">
+                        <button type="button" class="search-icon-btn" id="searchClearBtn" aria-label="Clear search" hidden>&times;</button>
+                        <button type="button" class="search-icon-btn" id="locateMeBtn" title="Use my current location" aria-label="Use my current location">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <circle cx="12" cy="12" r="3"/>
+                                <path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>
+                                <circle cx="12" cy="12" r="7"/>
+                            </svg>
+                        </button>
+                        <button type="submit" class="btn btn-primary btn-sm" id="searchBtn">
                             <span id="searchBtnLabel">Explore</span>
                         </button>
                     </form>
                     <ul class="search-suggestions" id="searchSuggestions" role="listbox" hidden></ul>
 
                     <div class="quick-cities" aria-label="Quick city shortcuts">
-                        <span class="quick-label">Quick jump:</span>
                         <button type="button" class="chip" data-lat="51.5072" data-lon="-0.1276" data-name="London, United Kingdom">London</button>
                         <button type="button" class="chip" data-lat="40.7128" data-lon="-74.0060" data-name="New York, United States">New York</button>
                         <button type="button" class="chip" data-lat="28.6139" data-lon="77.2090" data-name="New Delhi, India">New Delhi</button>
                         <button type="button" class="chip" data-lat="35.6762" data-lon="139.6503" data-name="Tokyo, Japan">Tokyo</button>
                         <button type="button" class="chip" data-lat="-6.2088" data-lon="106.8456" data-name="Jakarta, Indonesia">Jakarta</button>
-                        <button type="button" class="chip" data-lat="64.1466" data-lon="-21.9426" data-name="Reykjavik, Iceland">Reykjavik</button>
                     </div>
                 </div>
             </div>
 
-            <!-- Inline Error / Notice Banner -->
+            <!-- Inline Status Notice -->
             <div id="statusBanner" class="notice-banner" role="status" aria-live="polite" hidden>
-                <span class="notice-icon" id="statusBannerIcon" aria-hidden="true"></span>
                 <span id="statusBannerText"></span>
                 <button type="button" class="notice-dismiss" id="statusBannerDismiss" aria-label="Dismiss notification">&times;</button>
             </div>
 
-            <!-- ASYMMETRIC MAIN WORKSPACE: LEFT LIVE BRIEF + RIGHT INTERACTIVE 3D GLOBE -->
-            <div class="workspace-grid">
+            <!-- LARGE INTERACTIVE EARTH STAGE -->
+            <div class="earth-stage" aria-label="Interactive Earth visualization">
+                <div class="stage-viewport">
+                    <div id="globeViz" class="viewer-layer is-visible" aria-label="3D interactive Earth globe"></div>
+                    <div id="streetMap" class="viewer-layer" aria-label="2D interactive environmental map"></div>
 
-                <!-- LEFT: LIVE ENVIRONMENTAL OVERVIEW -->
-                <aside class="overview-column" aria-label="Current environmental conditions">
-
-                    <!-- Location Identity Bar -->
-                    <div class="location-header">
-                        <div class="location-header-text">
-                            <div class="location-meta-row">
-                                <span class="meta-coords mono" id="locationCoords">51.5072° N, 0.1276° W</span>
-                                <span class="meta-sep">·</span>
-                                <span class="meta-time mono" id="observationTime">Loading…</span>
-                            </div>
-                            <h2 id="cityName">Selecting location…</h2>
-                            <p class="location-sub" id="locationSub">Open-Meteo live telemetry</p>
+                    <!-- Top-left status -->
+                    <div class="stage-hud-tl">
+                        <div class="hud-pill">
+                            <span class="pulse-dot" aria-hidden="true"></span>
+                            <span id="stageStatusText">3D Earth · Live AQI Pins</span>
                         </div>
-                        <button type="button" class="icon-btn" id="saveLocationBtn" title="Save location to favorites" aria-label="Save location">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                                <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>
-                            </svg>
+                        <div class="hud-pill hud-pill--accent" id="radarTimestampPill" hidden>
+                            <span id="radarTimestampText">Radar</span>
+                        </div>
+                    </div>
+
+                    <!-- Top-right layer toggles -->
+                    <div class="stage-hud-tr" role="toolbar" aria-label="Map layers">
+                        <button type="button" class="hud-toggle is-active" id="toggleMarkersBtn" title="Toggle global AQI markers">
+                            <span class="hud-dot hud-dot--teal"></span>
+                            AQI Pins
+                        </button>
+                        <button type="button" class="hud-toggle" id="toggleRadarBtn" title="Toggle live RainViewer precipitation radar">
+                            <span class="hud-dot hud-dot--cyan"></span>
+                            Radar
+                        </button>
+                        <button type="button" class="hud-toggle" id="toggleBaseLayerBtn" title="Switch satellite and dark map imagery">
+                            Satellite
+                        </button>
+                        <button type="button" class="hud-toggle" id="toggleLightingBtn" title="Toggle solar day/night lighting">
+                            Day/Night
                         </button>
                     </div>
 
-                    <!-- Primary Weather Overview Card -->
-                    <div class="card weather-hero-card" id="weatherHeroCard">
-                        <div class="weather-hero-top">
-                            <div>
-                                <span class="card-label">Live Conditions</span>
-                                <div class="temp-row">
-                                    <span class="temp-value" id="temperature">--</span>
-                                    <span class="temp-unit">°C</span>
-                                </div>
-                                <p class="weather-desc" id="weatherDescription">Fetching current conditions…</p>
-                                <p class="weather-range" id="weatherFeelsHighLow">Feels like --° · H --° / L --°</p>
-                            </div>
-                            <div class="weather-icon-stage" id="weatherIconBox" aria-hidden="true"></div>
-                        </div>
-
-                        <div class="atm-grid">
-                            <div class="atm-item">
-                                <span class="atm-label">Humidity</span>
-                                <strong id="humidity">--%</strong>
-                            </div>
-                            <div class="atm-item">
-                                <span class="atm-label">Wind</span>
-                                <strong id="windSpeed">-- km/h</strong>
-                            </div>
-                            <div class="atm-item">
-                                <span class="atm-label">Pressure</span>
-                                <strong id="pressure">-- hPa</strong>
-                            </div>
-                            <div class="atm-item">
-                                <span class="atm-label">Cloud Cover</span>
-                                <strong id="cloudCover">--%</strong>
-                            </div>
-                            <div class="atm-item">
-                                <span class="atm-label">UV Index</span>
-                                <strong id="uvIndex">--</strong>
-                            </div>
-                            <div class="atm-item">
-                                <span class="atm-label">Gusts</span>
-                                <strong id="windGusts">-- km/h</strong>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Dual KPI Row: AQI + Health Indicator -->
-                    <div class="kpi-pair">
-                        <div class="card kpi-card aqi-kpi-card" id="aqiCard">
-                            <div class="kpi-header">
-                                <span class="card-label">Air Quality</span>
-                                <div class="mini-toggle" role="group" aria-label="AQI scale">
-                                    <button type="button" class="mini-toggle-btn is-active" data-aqi-scale="eu">EU</button>
-                                    <button type="button" class="mini-toggle-btn" data-aqi-scale="us">US</button>
+                    <!-- Compact Floating Selected-Location Panel -->
+                    <aside class="globe-popover" id="globePopover" aria-label="Selected location summary">
+                        <div class="popover-head">
+                            <div class="popover-title-wrap">
+                                <span class="popover-dot" id="popoverStatusDot" aria-hidden="true"></span>
+                                <div class="popover-title-stack">
+                                    <strong class="popover-title" id="popoverLocationName">Loading…</strong>
+                                    <span class="popover-coords mono" id="stageCoordsHud">51.51° N, 0.13° W</span>
                                 </div>
                             </div>
-                            <div class="kpi-value-row">
-                                <span class="kpi-value" id="aqiValue">--</span>
-                                <span class="aqi-badge" id="aqiBadge">Awaiting</span>
-                            </div>
-                            <p class="kpi-caption" id="aqiDominant">Dominant: --</p>
-                            <div class="aqi-meter" aria-hidden="true">
-                                <span class="aqi-meter-fill" id="aqiMeterFill"></span>
-                            </div>
-                        </div>
-
-                        <div class="card kpi-card health-kpi-card" id="healthCard">
-                            <div class="kpi-header">
-                                <span class="card-label card-label--light">Health Index</span>
-                                <button type="button" class="pill-details-btn" id="healthDetailsBtn">Details</button>
-                            </div>
-                            <div class="kpi-value-row">
-                                <span class="kpi-value kpi-value--light" id="healthScore">--</span>
-                                <span class="kpi-denom">/100</span>
-                            </div>
-                            <p class="kpi-caption kpi-caption--light" id="healthLabel">Composite score pending</p>
-                            <!-- Subtle decorative airflow wave -->
-                            <svg class="health-wave" viewBox="0 0 180 60" fill="none" aria-hidden="true">
-                                <path d="M0 44c22-14 44-14 66 0s44 14 66 0 36-14 48-8" stroke="rgba(255,255,255,0.22)" stroke-width="2" stroke-linecap="round"/>
-                                <path d="M0 28c26-14 52-14 78 0s52 14 78 0" stroke="rgba(255,255,255,0.14)" stroke-width="1.6" stroke-linecap="round"/>
-                            </svg>
-                        </div>
-                    </div>
-
-                    <!-- Concise Environmental Summary -->
-                    <div class="card summary-card">
-                        <div class="summary-header">
-                            <span class="card-label">Environmental Summary</span>
-                            <div class="summary-actions">
-                                <button type="button" class="text-action" id="addToCompareBtn">+ Compare</button>
-                                <button type="button" class="text-action" id="quickReportBtn">Export</button>
-                            </div>
-                        </div>
-                        <p class="summary-text" id="envSummaryText">
-                            Select a location or click any marker on the 3D Earth to generate a real-time environmental briefing.
-                        </p>
-                    </div>
-                </aside>
-
-                <!-- RIGHT: INTERACTIVE 3D GLOBE / 2D MAP VIEWER -->
-                <div class="earth-stage" aria-label="Interactive Earth visualization">
-                    <div class="stage-viewport">
-                        <div id="globeViz" class="viewer-layer is-visible" aria-label="3D interactive Earth globe"></div>
-                        <div id="streetMap" class="viewer-layer" aria-label="2D interactive environmental map"></div>
-
-                        <!-- Top-left overlay badge -->
-                        <div class="stage-hud-tl">
-                            <div class="hud-pill hud-pill--dark" id="stageStatusPill">
-                                <span class="pulse-dot" aria-hidden="true"></span>
-                                <span id="stageStatusText">3D Earth · Live AQI Pins</span>
-                            </div>
-                            <div class="hud-pill hud-pill--light" id="radarTimestampPill" hidden>
-                                <span id="radarTimestampText">Radar</span>
-                            </div>
-                        </div>
-
-                        <!-- Top-right overlay controls -->
-                        <div class="stage-hud-tr" role="toolbar" aria-label="Map layers and overlays">
-                            <button type="button" class="hud-toggle is-active" id="toggleMarkersBtn" title="Toggle live global AQI markers">
-                                <span class="hud-dot hud-dot--emerald"></span>
-                                AQI Pins
-                            </button>
-                            <button type="button" class="hud-toggle" id="toggleRadarBtn" title="Toggle live RainViewer precipitation radar">
-                                <span class="hud-dot hud-dot--blue"></span>
-                                Radar
-                            </button>
-                            <button type="button" class="hud-toggle" id="toggleBaseLayerBtn" title="Switch base map imagery">
-                                Satellite
-                            </button>
-                            <button type="button" class="hud-toggle" id="toggleLightingBtn" title="Toggle solar day/night terminator on 3D globe">
-                                Day/Night
-                            </button>
-                        </div>
-
-                        <!-- Floating Selected Location Popover (inspired by AirIndx reference) -->
-                        <div class="globe-popover" id="globePopover" hidden>
-                            <div class="popover-top">
-                                <div class="popover-title-wrap">
-                                    <span class="popover-dot" id="popoverStatusDot" aria-hidden="true"></span>
-                                    <span class="popover-title" id="popoverLocationName">Location</span>
-                                </div>
-                                <a href="#analytics" class="popover-link">Details</a>
-                            </div>
-                            <div class="popover-body">
-                                <div class="popover-aqi-box" id="popoverAqiBox">
-                                    <strong id="popoverAqiValue">--</strong>
-                                    <span>EU AQI</span>
-                                </div>
-                                <div class="popover-status">
-                                    <strong id="popoverAqiLabel">--</strong>
-                                    <span id="popoverAqiHint">Air quality status</span>
-                                </div>
-                            </div>
-                            <div class="popover-metrics">
-                                <span><strong id="popoverTemp">--°</strong> Temp</span>
-                                <span><strong id="popoverHum">--%</strong> Hum</span>
-                                <span><strong id="popoverWind">--</strong> km/h</span>
-                            </div>
-                        </div>
-
-                        <!-- Bottom-left live coordinates -->
-                        <div class="stage-hud-bl mono" id="stageCoordsHud">
-                            LAT 51.5072° · LON -0.1276°
-                        </div>
-
-                        <!-- Bottom-center segmented mode switcher -->
-                        <div class="view-switcher" role="tablist" aria-label="Visualization mode">
-                            <button type="button" role="tab" aria-selected="true" class="view-tab is-active" id="modeGlobeBtn">3D Globe</button>
-                            <button type="button" role="tab" aria-selected="false" class="view-tab" id="modeMapBtn">2D Map</button>
-                        </div>
-
-                        <!-- Bottom-right zoom & reset controls -->
-                        <div class="stage-zoom-controls" aria-label="Zoom controls">
-                            <button type="button" class="zoom-btn" id="zoomInBtn" title="Zoom in" aria-label="Zoom in">+</button>
-                            <button type="button" class="zoom-btn" id="zoomOutBtn" title="Zoom out" aria-label="Zoom out">&minus;</button>
-                            <button type="button" class="zoom-btn" id="resetViewBtn" title="Reset global view" aria-label="Reset view">
+                            <button type="button" class="icon-btn-sm" id="saveLocationBtn" title="Save location" aria-label="Save location">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                                    <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
-                                    <path d="M3 3v5h5"/>
+                                    <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>
                                 </svg>
                             </button>
                         </div>
+
+                        <div class="popover-body">
+                            <div class="popover-aqi-box" id="popoverAqiBox">
+                                <strong id="popoverAqiValue">--</strong>
+                                <span>EU AQI</span>
+                            </div>
+                            <div class="popover-status">
+                                <strong id="popoverAqiLabel">Awaiting data</strong>
+                                <span id="popoverAqiHint">Air quality status</span>
+                            </div>
+                        </div>
+
+                        <div class="popover-metrics">
+                            <div><strong id="popoverTemp">--°</strong><span>Temp</span></div>
+                            <div><strong id="popoverHum">--%</strong><span>Humidity</span></div>
+                            <div><strong id="popoverWind">--</strong><span>km/h</span></div>
+                        </div>
+
+                        <div class="popover-foot">
+                            <span class="mono" id="observationTime">Syncing…</span>
+                            <a href="#analytics">Analytics &darr;</a>
+                        </div>
+                    </aside>
+
+                    <!-- Bottom-center mode toggle -->
+                    <div class="view-switcher" role="tablist" aria-label="Map mode">
+                        <button type="button" role="tab" aria-selected="true" class="view-tab is-active" id="modeGlobeBtn">3D Globe</button>
+                        <button type="button" role="tab" aria-selected="false" class="view-tab" id="modeMapBtn">2D Map</button>
                     </div>
 
-                    <!-- Stage Attribution & Tip Row -->
-                    <div class="stage-footer">
-                        <span>Click any point on Earth or a marker pin to inspect live local conditions.</span>
-                        <span class="stage-legend" aria-label="AQI marker color scale">
-                            <i style="background:#059669"></i>Good
-                            <i style="background:#16a34a"></i>Fair
-                            <i style="background:#d97706"></i>Moderate
-                            <i style="background:#ea580c"></i>Poor
-                            <i style="background:#dc2626"></i>Very Poor
-                        </span>
+                    <!-- Bottom-right zoom controls -->
+                    <div class="stage-zoom-controls" aria-label="Zoom controls">
+                        <button type="button" class="zoom-btn" id="zoomInBtn" title="Zoom in" aria-label="Zoom in">+</button>
+                        <button type="button" class="zoom-btn" id="zoomOutBtn" title="Zoom out" aria-label="Zoom out">&minus;</button>
+                        <button type="button" class="zoom-btn" id="resetViewBtn" title="Reset view" aria-label="Reset view">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+                                <path d="M3 3v5h5"/>
+                            </svg>
+                        </button>
                     </div>
+                </div>
+
+                <div class="stage-footer">
+                    <span>Click anywhere on the globe or a marker pin to load live local data.</span>
+                    <span class="stage-legend" aria-label="AQI color legend">
+                        <i style="background:#34d399"></i>Good
+                        <i style="background:#4ade80"></i>Fair
+                        <i style="background:#fbbf24"></i>Moderate
+                        <i style="background:#fb923c"></i>Poor
+                        <i style="background:#f87171"></i>Very Poor
+                    </span>
+                </div>
+            </div>
+
+            <!-- COMPACT ENVIRONMENTAL OVERVIEW STRIP -->
+            <div class="overview-strip" aria-label="Environmental overview">
+                <div class="overview-cell overview-cell--location">
+                    <span class="cell-label">Selected Location</span>
+                    <h2 id="cityName">Selecting location…</h2>
+                    <div class="overview-location-meta">
+                        <span id="locationSub">Open-Meteo live telemetry</span>
+                        <button type="button" class="inline-link" id="addToCompareBtn">+ Compare</button>
+                    </div>
+                </div>
+
+                <div class="overview-cell">
+                    <span class="cell-label">Temperature</span>
+                    <div class="overview-metric-row">
+                        <div class="weather-icon-inline" id="weatherIconBox" aria-hidden="true"></div>
+                        <span class="overview-value" id="temperature">--</span>
+                        <span class="overview-unit">°C</span>
+                    </div>
+                    <p class="overview-sub" id="weatherDescription">Fetching conditions…</p>
+                </div>
+
+                <div class="overview-cell">
+                    <div class="cell-label-row">
+                        <span class="cell-label">Air Quality</span>
+                        <div class="mini-toggle" role="group" aria-label="AQI scale">
+                            <button type="button" class="mini-toggle-btn is-active" data-aqi-scale="eu">EU</button>
+                            <button type="button" class="mini-toggle-btn" data-aqi-scale="us">US</button>
+                        </div>
+                    </div>
+                    <div class="overview-metric-row">
+                        <span class="overview-value" id="aqiValue">--</span>
+                        <span class="aqi-badge" id="aqiBadge">Awaiting</span>
+                    </div>
+                    <p class="overview-sub" id="aqiDominant">Dominant pollutant: --</p>
+                </div>
+
+                <div class="overview-cell">
+                    <span class="cell-label">Atmosphere</span>
+                    <div class="overview-atm-pair">
+                        <div>
+                            <strong id="humidity">--%</strong>
+                            <span>Humidity</span>
+                        </div>
+                        <div>
+                            <strong id="windSpeed">--</strong>
+                            <span>Wind</span>
+                        </div>
+                    </div>
+                    <p class="overview-sub" id="weatherFeelsHighLow">Feels --° · H --° / L --°</p>
+                </div>
+
+                <div class="overview-cell overview-cell--health">
+                    <div class="cell-label-row">
+                        <span class="cell-label">Health Index</span>
+                        <button type="button" class="inline-link" id="healthDetailsBtn">Details</button>
+                    </div>
+                    <div class="overview-metric-row">
+                        <span class="overview-value overview-value--accent" id="healthScore">--</span>
+                        <span class="overview-unit">/100</span>
+                    </div>
+                    <p class="overview-sub" id="healthLabel">Composite score pending</p>
                 </div>
             </div>
         </section>
 
-        <!-- ENVIRONMENTAL ALERTS (LIVE VS FORECAST) -->
-        <section id="alerts" class="section alerts-section" aria-label="Environmental alerts">
-            <div class="section-head compact">
-                <div>
-                    <p class="eyebrow">Threshold Monitoring</p>
-                    <h2>Environmental Alerts</h2>
-                </div>
-                <div class="alerts-summary" id="alertsSummary">
-                    <span class="badge badge--neutral">Checking readings…</span>
-                </div>
-            </div>
-            <div class="alerts-list" id="alertsList"></div>
-        </section>
-
-        <!-- ANALYTICS: FORECAST + CHARTS + POLLUTANTS -->
-        <section id="analytics" class="section analytics-section">
+        <!-- FORECAST & ANALYTICS -->
+        <section id="analytics" class="section">
             <div class="section-head">
                 <div>
-                    <p class="eyebrow">Atmospheric Analytics</p>
-                    <h2>Forecast, Trends &amp; Air Quality</h2>
-                    <p class="section-sub">Real-time observations, hourly projections, pollutant guidelines, and archived historical weather from Open-Meteo.</p>
+                    <p class="eyebrow">Forecast &amp; Analytics</p>
+                    <h2>Trends, forecast &amp; air composition</h2>
+                    <p class="section-sub">Hourly projections, WHO 2021 pollutant benchmarks, and archived weather history for the selected location.</p>
                 </div>
-                <span class="section-location-tag" id="analyticsLocationTag">Loading location…</span>
+                <span class="section-tag" id="analyticsLocationTag">Loading…</span>
             </div>
 
             <!-- 7-Day Forecast Strip -->
-            <div class="forecast-wrapper">
-                <div class="subsection-head">
-                    <h3>7-Day Weather Forecast</h3>
+            <div class="panel forecast-panel">
+                <div class="panel-head">
+                    <h3>7-Day Forecast</h3>
                     <span class="subtle-note" id="forecastMetaNote">Local timezone</span>
                 </div>
                 <div class="forecast-strip" id="forecastGrid"></div>
             </div>
 
-            <!-- Charts Grid -->
+            <!-- 4 Spacious Charts (2 x 2 with generous breathing room) -->
             <div class="charts-grid">
-                <!-- Weather Hourly Trend -->
-                <article class="card chart-card">
+                <article class="panel chart-card">
                     <div class="chart-card-head">
                         <div>
-                            <span class="card-label">Next 48 Hours · Forecast</span>
-                            <h3>Hourly Weather Trend</h3>
+                            <span class="card-label">Next 48 Hours</span>
+                            <h3>Weather Trend</h3>
                         </div>
                         <div class="seg-tabs" role="tablist" aria-label="Weather trend metric">
                             <button type="button" class="seg-tab is-active" data-weather-chart="temp">Temp</button>
@@ -434,14 +358,13 @@
                     </div>
                 </article>
 
-                <!-- Air Quality Hourly Trend -->
-                <article class="card chart-card">
+                <article class="panel chart-card">
                     <div class="chart-card-head">
                         <div>
-                            <span class="card-label">Past 24h &amp; Next 48h · CAMS Model</span>
+                            <span class="card-label">Past 24h &amp; Next 48h · CAMS</span>
                             <h3>Air Quality Trend</h3>
                         </div>
-                        <div class="seg-tabs" role="tablist" aria-label="Air quality trend metric">
+                        <div class="seg-tabs" role="tablist" aria-label="Air quality metric">
                             <button type="button" class="seg-tab is-active" data-air-chart="european_aqi">EU AQI</button>
                             <button type="button" class="seg-tab" data-air-chart="pm2_5">PM2.5</button>
                             <button type="button" class="seg-tab" data-air-chart="pm10">PM10</button>
@@ -454,14 +377,13 @@
                     </div>
                 </article>
 
-                <!-- Pollutant vs WHO Guideline Chart -->
-                <article class="card chart-card">
+                <article class="panel chart-card">
                     <div class="chart-card-head">
                         <div>
-                            <span class="card-label">Live · WHO 2021 Benchmark</span>
-                            <h3>Pollutants vs. Guideline Limits</h3>
+                            <span class="card-label">WHO 2021 Guideline Benchmark</span>
+                            <h3>Pollutant Comparison</h3>
                         </div>
-                        <span class="subtle-note">% of WHO reference</span>
+                        <span class="subtle-note">% of guideline</span>
                     </div>
                     <div class="chart-box">
                         <canvas id="pollutionChart"></canvas>
@@ -469,8 +391,7 @@
                     </div>
                 </article>
 
-                <!-- Historical Comparison Chart (Real Archive API + Past 7d AQI) -->
-                <article class="card chart-card">
+                <article class="panel chart-card">
                     <div class="chart-card-head">
                         <div>
                             <span class="card-label" id="historySourceLabel">ERA5 Archive · Real History</span>
@@ -488,44 +409,64 @@
                 </article>
             </div>
 
-            <!-- Pollutant Detail Cards -->
-            <div class="pollutant-section-head">
-                <h3>Atmospheric Pollutant Concentrations</h3>
-                <span class="subtle-note">Benchmarked against WHO 2021 short-term guideline values</span>
+            <!-- Detailed Atmospheric Strip (moved cleanly out of the homepage hero) -->
+            <div class="details-row" aria-label="Detailed atmospheric measurements">
+                <div class="detail-item">
+                    <span>Sea-Level Pressure</span>
+                    <strong id="pressure">-- hPa</strong>
+                </div>
+                <div class="detail-item">
+                    <span>Cloud Cover</span>
+                    <strong id="cloudCover">--%</strong>
+                </div>
+                <div class="detail-item">
+                    <span>UV Index</span>
+                    <strong id="uvIndex">--</strong>
+                </div>
+                <div class="detail-item">
+                    <span>Wind Gusts</span>
+                    <strong id="windGusts">-- km/h</strong>
+                </div>
             </div>
-            <div class="pollutant-grid" id="pollutantGrid">
-                <div class="card pollutant-card" data-key="pm2_5">
-                    <div class="pollutant-top"><span>PM2.5</span><span class="pollutant-ref">WHO: 15 µg/m³</span></div>
+
+            <!-- Pollutant Concentrations -->
+            <div class="subsection-head">
+                <h3>Atmospheric Pollutants</h3>
+                <span class="subtle-note">Live concentrations vs. WHO 2021 short-term limits</span>
+            </div>
+            <div class="pollutant-grid">
+                <div class="pollutant-card">
+                    <div class="pollutant-top"><span>PM2.5</span><span>WHO 15 µg/m³</span></div>
                     <div class="pollutant-val-row"><strong id="pm25Value">--</strong><span>µg/m³</span></div>
                     <div class="pollutant-bar"><span id="pm25Bar"></span></div>
                     <small id="pm25Note">Fine particulate matter</small>
                 </div>
-                <div class="card pollutant-card" data-key="pm10">
-                    <div class="pollutant-top"><span>PM10</span><span class="pollutant-ref">WHO: 45 µg/m³</span></div>
+                <div class="pollutant-card">
+                    <div class="pollutant-top"><span>PM10</span><span>WHO 45 µg/m³</span></div>
                     <div class="pollutant-val-row"><strong id="pm10Value">--</strong><span>µg/m³</span></div>
                     <div class="pollutant-bar"><span id="pm10Bar"></span></div>
                     <small id="pm10Note">Coarse particulate matter</small>
                 </div>
-                <div class="card pollutant-card" data-key="nitrogen_dioxide">
-                    <div class="pollutant-top"><span>NO₂</span><span class="pollutant-ref">WHO: 25 µg/m³</span></div>
+                <div class="pollutant-card">
+                    <div class="pollutant-top"><span>NO₂</span><span>WHO 25 µg/m³</span></div>
                     <div class="pollutant-val-row"><strong id="no2Value">--</strong><span>µg/m³</span></div>
                     <div class="pollutant-bar"><span id="no2Bar"></span></div>
                     <small id="no2Note">Nitrogen dioxide</small>
                 </div>
-                <div class="card pollutant-card" data-key="sulphur_dioxide">
-                    <div class="pollutant-top"><span>SO₂</span><span class="pollutant-ref">WHO: 40 µg/m³</span></div>
+                <div class="pollutant-card">
+                    <div class="pollutant-top"><span>SO₂</span><span>WHO 40 µg/m³</span></div>
                     <div class="pollutant-val-row"><strong id="so2Value">--</strong><span>µg/m³</span></div>
                     <div class="pollutant-bar"><span id="so2Bar"></span></div>
                     <small id="so2Note">Sulphur dioxide</small>
                 </div>
-                <div class="card pollutant-card" data-key="carbon_monoxide">
-                    <div class="pollutant-top"><span>CO</span><span class="pollutant-ref">WHO: 4000 µg/m³</span></div>
+                <div class="pollutant-card">
+                    <div class="pollutant-top"><span>CO</span><span>WHO 4000 µg/m³</span></div>
                     <div class="pollutant-val-row"><strong id="coValue">--</strong><span>µg/m³</span></div>
                     <div class="pollutant-bar"><span id="coBar"></span></div>
                     <small id="coNote">Carbon monoxide</small>
                 </div>
-                <div class="card pollutant-card" data-key="ozone">
-                    <div class="pollutant-top"><span>O₃</span><span class="pollutant-ref">WHO: 100 µg/m³</span></div>
+                <div class="pollutant-card">
+                    <div class="pollutant-top"><span>O₃</span><span>WHO 100 µg/m³</span></div>
                     <div class="pollutant-val-row"><strong id="o3Value">--</strong><span>µg/m³</span></div>
                     <div class="pollutant-bar"><span id="o3Bar"></span></div>
                     <small id="o3Note">Ground-level ozone</small>
@@ -533,58 +474,60 @@
             </div>
         </section>
 
-        <!-- ENVIRONMENTAL INSIGHTS -->
-        <section id="insights" class="section insights-section">
-            <div class="section-head compact">
+        <!-- INSIGHTS & ALERTS -->
+        <section id="insights" class="section">
+            <div class="section-head">
                 <div>
-                    <p class="eyebrow">Plain-Language Interpretation</p>
-                    <h2>Environmental Insights</h2>
-                    <p class="section-sub">Concise explanations derived directly from live readings and 7-day forecast trends relative to EEA and WHO standards.</p>
+                    <p class="eyebrow">Intelligence &amp; Alerts</p>
+                    <h2>Environmental insights</h2>
+                    <p class="section-sub">Plain-language explanations and threshold warnings derived directly from retrieved live and forecast measurements.</p>
+                </div>
+                <div class="alerts-summary" id="alertsSummary">
+                    <span class="badge badge--neutral">Checking…</span>
                 </div>
             </div>
+
+            <div class="alerts-list" id="alertsList"></div>
             <div class="insights-grid" id="insightsGrid"></div>
         </section>
 
         <!-- LOCATION COMPARISON -->
-        <section id="compare" class="section compare-section">
+        <section id="compare" class="section">
             <div class="section-head">
                 <div>
-                    <p class="eyebrow">Side-by-Side Analysis</p>
-                    <h2>Location Comparison</h2>
-                    <p class="section-sub">Compare 2 to 4 cities across air quality, temperature, humidity, wind speed, and composite health score using live cached API data.</p>
+                    <p class="eyebrow">Side-by-Side</p>
+                    <h2>City comparison</h2>
+                    <p class="section-sub">Compare 2 to 4 cities across air quality, temperature, humidity, wind, and overall health index.</p>
                 </div>
-                <div class="preset-btns">
-                    <button type="button" class="chip" id="presetCompareBtn">Load Preset: London · Delhi · Tokyo</button>
-                </div>
+                <button type="button" class="chip" id="presetCompareBtn">Preset: London · Delhi · Tokyo</button>
             </div>
 
-            <div class="card compare-controls">
+            <div class="compare-controls">
                 <div class="compare-search-wrap">
                     <input type="text" id="compareSearchInput" placeholder="Add a city to compare (e.g., Paris, Cairo, Sydney)…" autocomplete="off" aria-label="Search city to add to comparison">
                     <ul class="search-suggestions" id="compareSuggestions" role="listbox" hidden></ul>
                 </div>
                 <button type="button" class="btn btn-ghost btn-sm" id="compareAddCurrentBtn">+ Add Current</button>
-                <button type="button" class="btn btn-primary btn-sm" id="runCompareBtn">Compare Selected</button>
+                <button type="button" class="btn btn-primary btn-sm" id="runCompareBtn">Compare</button>
             </div>
 
             <div class="compare-selected-chips" id="compareChips"></div>
 
-            <div class="compare-results" id="compareResults">
-                <div class="compare-table-wrap card">
+            <div class="compare-results">
+                <div class="panel compare-table-wrap">
                     <table class="compare-table" id="compareTable">
                         <thead>
-                            <tr>
-                                <th>Metric</th>
-                            </tr>
+                            <tr><th>Metric</th></tr>
                         </thead>
                         <tbody id="compareTableBody"></tbody>
                     </table>
                 </div>
-                <div class="card chart-card">
+
+                <div class="panel chart-card">
                     <div class="chart-card-head">
                         <div>
-                            <span class="card-label">Live Comparison</span>
-                            <h3>Visual Metric Comparison</h3>
+                            <span class="card-label">Visual Comparison</span>
+                            <h3>Side-by-side metrics</h3>
                         </div>
                         <div class="seg-tabs" role="tablist" aria-label="Comparison metric group">
                             <button type="button" class="seg-tab is-active" data-compare-metric="air">AQI &amp; PM2.5</button>
@@ -594,45 +537,43 @@
                     </div>
                     <div class="chart-box">
                         <canvas id="compareChart"></canvas>
-                        <div class="chart-empty" id="compareEmpty" hidden>Select at least 2 cities to view comparison chart.</div>
+                        <div class="chart-empty" id="compareEmpty" hidden>Select at least 2 cities to view comparison.</div>
                     </div>
                 </div>
             </div>
         </section>
 
-        <!-- GLOBAL LOCATION EXPLORER & SAVED PLACES -->
-        <section id="explorer" class="section explorer-section">
+        <!-- GLOBAL LOCATION EXPLORER -->
+        <section id="explorer" class="section">
             <div class="section-head">
                 <div>
                     <p class="eyebrow">Global Network</p>
-                    <h2>Location Explorer</h2>
-                    <p class="section-sub">Browse live readings across monitored global reference cities or jump back to your saved locations.</p>
+                    <h2>Location explorer</h2>
+                    <p class="section-sub">Monitor curated cities worldwide or jump directly to your saved locations.</p>
                 </div>
                 <div class="explorer-controls">
-                    <select id="explorerFilter" aria-label="Filter stations by air quality">
+                    <select id="explorerFilter" aria-label="Filter stations by AQI">
                         <option value="all">All AQI levels</option>
-                        <option value="good">Good (≤ 20)</option>
+                        <option value="good">Good (&le; 20)</option>
                         <option value="fair">Fair (21–40)</option>
                         <option value="moderate">Moderate (41–60)</option>
-                        <option value="poor">Poor &amp; above (&gt; 60)</option>
+                        <option value="poor">Poor+ (&gt; 60)</option>
                     </select>
                     <select id="explorerSort" aria-label="Sort stations">
                         <option value="name">Sort: Name</option>
-                        <option value="aqi-asc">Sort: Cleanest AQI</option>
-                        <option value="aqi-desc">Sort: Highest AQI</option>
-                        <option value="temp-desc">Sort: Warmest</option>
-                        <option value="temp-asc">Sort: Coolest</option>
+                        <option value="aqi-asc">Cleanest AQI</option>
+                        <option value="aqi-desc">Highest AQI</option>
+                        <option value="temp-desc">Warmest</option>
+                        <option value="temp-asc">Coolest</option>
                     </select>
                 </div>
             </div>
 
-            <!-- Saved Locations -->
             <div class="saved-strip" id="savedLocationsWrap" hidden>
-                <span class="saved-label">Saved:</span>
+                <span class="saved-label">Saved</span>
                 <div class="saved-list" id="savedLocationsList"></div>
             </div>
 
-            <!-- Station Directory Grid -->
             <div class="station-grid" id="stationGrid"></div>
         </section>
 
@@ -643,10 +584,10 @@
         <div class="footer-inner">
             <div class="footer-brand">
                 <span class="brand-text">Earth<strong>Pulse</strong></span>
-                <p>Live environmental intelligence powered by open scientific APIs. Satellite imagery capture dates vary by provider and region.</p>
+                <p>Live environmental intelligence powered by open scientific data sources. Satellite imagery dates vary by provider.</p>
             </div>
             <div class="footer-providers">
-                <span class="footer-heading">Data &amp; Mapping Providers</span>
+                <span class="footer-heading">Data &amp; Mapping</span>
                 <div class="provider-links">
                     <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo Weather &amp; Archive</a>
                     <a href="https://open-meteo.com/en/docs/air-quality-api" target="_blank" rel="noopener noreferrer">Open-Meteo Air Quality (CAMS)</a>
@@ -654,24 +595,24 @@
                     <a href="https://www.rainviewer.com/" target="_blank" rel="noopener noreferrer">RainViewer Radar</a>
                     <a href="https://cesium.com/platform/cesiumjs/" target="_blank" rel="noopener noreferrer">CesiumJS</a>
                     <a href="https://leafletjs.com/" target="_blank" rel="noopener noreferrer">Leaflet</a>
-                    <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>
+                    <a href="https://carto.com/basemaps/" target="_blank" rel="noopener noreferrer">CARTO Dark Matter</a>
                     <a href="https://www.arcgis.com/" target="_blank" rel="noopener noreferrer">Esri World Imagery</a>
                 </div>
             </div>
         </div>
         <div class="footer-bottom">
-            <span>EarthPulse Environmental Intelligence · v2.0</span>
+            <span>EarthPulse · v2.1</span>
             <span class="mono" id="footerUpdated">Last sync: pending</span>
         </div>
     </footer>
 
-    <!-- HEALTH INDEX BREAKDOWN MODAL -->
+    <!-- HEALTH INDEX MODAL -->
     <div class="modal-backdrop" id="healthModal" role="dialog" aria-modal="true" aria-labelledby="healthModalTitle" hidden>
         <div class="modal-panel modal-panel--sm">
             <div class="modal-head">
                 <div>
                     <p class="eyebrow">Methodology</p>
-                    <h3 id="healthModalTitle">Environmental Health Indicator</h3>
+                    <h3 id="healthModalTitle">Environmental Health Index</h3>
                 </div>
                 <button type="button" class="modal-close" data-close-modal="healthModal" aria-label="Close modal">&times;</button>
             </div>
@@ -679,30 +620,29 @@
         </div>
     </div>
 
-    <!-- PERSONALISED REPORT MODAL -->
+    <!-- REPORT MODAL -->
     <div class="modal-backdrop" id="reportModal" role="dialog" aria-modal="true" aria-labelledby="reportModalTitle" hidden>
         <div class="modal-panel modal-panel--lg">
             <div class="modal-head">
                 <div>
-                    <p class="eyebrow">Personalised Environmental Brief</p>
+                    <p class="eyebrow">Environmental Brief</p>
                     <h3 id="reportModalTitle">Environmental Report</h3>
                 </div>
                 <button type="button" class="modal-close" data-close-modal="reportModal" aria-label="Close report modal">&times;</button>
             </div>
             <div class="modal-body" id="reportModalBody"></div>
             <div class="modal-foot">
-                <span class="subtle-note">Generated solely from retrieved live and forecast measurements.</span>
+                <span class="subtle-note">Generated strictly from retrieved live and forecast measurements.</span>
                 <div class="modal-actions">
                     <button type="button" class="btn btn-ghost btn-sm" id="downloadCsvBtn">CSV</button>
                     <button type="button" class="btn btn-ghost btn-sm" id="downloadJsonBtn">JSON</button>
                     <button type="button" class="btn btn-ghost btn-sm" id="downloadMdBtn">Markdown</button>
-                    <button type="button" class="btn btn-primary btn-sm" id="printReportBtn">Print / Save PDF</button>
+                    <button type="button" class="btn btn-primary btn-sm" id="printReportBtn">Print / PDF</button>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Application Scripts (ES Modules) -->
     <script type="module" src="{{ url_for('static', filename='js/main.js') }}"></script>
 </body>
 </html>

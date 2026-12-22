@@ -1,4 +1,4 @@
-// EarthPulse v2 — Main Application Orchestrator
+// EarthPulse v2.1 — Main Application Orchestrator
 
 import {
   fetchCompare,
@@ -59,15 +59,10 @@ const state = {
   savedLocations: [],
   radarEnabled: false,
   radarData: null,
-  isLoading: false,
   requestSeq: 0,
 };
 
 let earth = null;
-
-// ==========================================
-// STORAGE HELPERS
-// ==========================================
 
 function loadStorage() {
   try {
@@ -90,7 +85,7 @@ function persistSaved() {
   try {
     localStorage.setItem(STORAGE_SAVED_KEY, JSON.stringify(state.savedLocations));
   } catch {
-    // ignore quota errors
+    // ignore
   }
 }
 
@@ -102,9 +97,10 @@ function persistLast(loc) {
   }
 }
 
-// ==========================================
-// NOTIFICATIONS & LOADING STATES
-// ==========================================
+function setText(id, val) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = val;
+}
 
 function showNotice(message, type = "error") {
   const banner = document.getElementById("statusBanner");
@@ -123,21 +119,14 @@ function hideNotice() {
 }
 
 function setLoadingState(loading) {
-  state.isLoading = loading;
-  const searchBtn = document.getElementById("searchBtn");
-  const searchLabel = document.getElementById("searchBtnLabel");
-  if (searchBtn) searchBtn.disabled = loading;
-  if (searchLabel) searchLabel.textContent = loading ? "Loading…" : "Explore";
-
-  const tempEl = document.getElementById("temperature");
-  const descEl = document.getElementById("weatherDescription");
-  if (loading && tempEl && descEl) {
-    descEl.textContent = "Retrieving live telemetry…";
-  }
+  const btn = document.getElementById("searchBtn");
+  const label = document.getElementById("searchBtnLabel");
+  if (btn) btn.disabled = loading;
+  if (label) label.textContent = loading ? "Loading…" : "Explore";
 }
 
 // ==========================================
-// RENDER OVERVIEW (LEFT COLUMN + POPOVER)
+// RENDER OVERVIEW, POPOVER & ANALYTICS
 // ==========================================
 
 function renderOverview(data, locName) {
@@ -147,14 +136,14 @@ function renderOverview(data, locName) {
   const meta = data.metadata || {};
   const hi = data.health_indicator;
   const wMeta = getWeatherMeta(w.weather_code);
+  const euStyle = getAqiStyle(a.european_aqi, "eu");
 
+  // Compact Overview Strip
   setText("cityName", locName);
-  setText("locationCoords", formatCoords(data.latitude, data.longitude));
-  setText("observationTime", formatLocalTime(w.time || a.time, meta.timezone_abbreviation || ""));
   const subParts = [];
   if (meta.timezone) subParts.push(meta.timezone);
-  if (meta.elevation_m != null) subParts.push(`${Math.round(meta.elevation_m)} m elev.`);
-  subParts.push("Open-Meteo Live");
+  if (meta.elevation_m != null) subParts.push(`${Math.round(meta.elevation_m)} m`);
+  subParts.push("Open-Meteo");
   setText("locationSub", subParts.join(" · "));
 
   setText("analyticsLocationTag", locName);
@@ -162,87 +151,73 @@ function renderOverview(data, locName) {
 
   setText("temperature", w.temperature_2m != null ? Math.round(w.temperature_2m) : "--");
   setText("weatherDescription", wMeta.label);
-  const hiTemp = fc.temperature_2m_max?.[0] != null ? `${Math.round(fc.temperature_2m_max[0])}°` : "--°";
-  const loTemp = fc.temperature_2m_min?.[0] != null ? `${Math.round(fc.temperature_2m_min[0])}°` : "--°";
-  const feels = w.apparent_temperature != null ? `${Math.round(w.apparent_temperature)}°` : "--°";
-  setText("weatherFeelsHighLow", `Feels like ${feels} · H ${hiTemp} / L ${loTemp}`);
-
   const iconBox = document.getElementById("weatherIconBox");
   if (iconBox) iconBox.innerHTML = getWeatherSvg(w.weather_code);
 
+  const hiTemp = fc.temperature_2m_max?.[0] != null ? `${Math.round(fc.temperature_2m_max[0])}°` : "--°";
+  const loTemp = fc.temperature_2m_min?.[0] != null ? `${Math.round(fc.temperature_2m_min[0])}°` : "--°";
+  const feels = w.apparent_temperature != null ? `${Math.round(w.apparent_temperature)}°` : "--°";
+  setText("weatherFeelsHighLow", `Feels ${feels} · H ${hiTemp} / L ${loTemp}`);
+
   setText("humidity", w.relative_humidity_2m != null ? `${Math.round(w.relative_humidity_2m)}%` : "--%");
   const dir = compassDirection(w.wind_direction_10m);
-  setText("windSpeed", w.wind_speed_10m != null ? `${fmtNum(w.wind_speed_10m, 1)} km/h${dir ? " " + dir : ""}` : "-- km/h");
+  setText("windSpeed", w.wind_speed_10m != null ? `${fmtNum(w.wind_speed_10m, 1)} km/h${dir ? " " + dir : ""}` : "--");
+
+  // Detailed metrics row (in Analytics section)
   setText("pressure", w.pressure_msl != null ? `${Math.round(w.pressure_msl)} hPa` : "-- hPa");
   setText("cloudCover", w.cloud_cover != null ? `${Math.round(w.cloud_cover)}%` : "--%");
   setText("uvIndex", a.uv_index != null ? fmtNum(a.uv_index, 1) : "--");
   setText("windGusts", w.wind_gusts_10m != null ? `${fmtNum(w.wind_gusts_10m, 1)} km/h` : "-- km/h");
 
-  // AQI Card
-  renderAqiCard(data);
+  // AQI cell
+  renderAqiCell(data);
 
-  // Health Index Card
+  // Health Index cell
   if (hi) {
     setText("healthScore", hi.score);
-    setText("healthLabel", `${hi.label} overall environment`);
+    setText("healthLabel", `${hi.label} conditions`);
   } else {
     setText("healthScore", "--");
     setText("healthLabel", "Insufficient data");
   }
 
-  // Summary
-  const summaryEl = document.getElementById("envSummaryText");
-  if (summaryEl) {
-    const firstInsight = data.insights?.[0]?.body;
-    const secondInsight = data.insights?.[1]?.body;
-    if (firstInsight) {
-      summaryEl.textContent = secondInsight ? `${firstInsight} ${secondInsight}` : firstInsight;
-    } else {
-      summaryEl.textContent = `Current conditions in ${locName} show ${wMeta.label.toLowerCase()} at ${fmtNum(w.temperature_2m, 1)}°C with humidity at ${w.relative_humidity_2m ?? "--"}%.`;
-    }
+  // Floating Popover on 3D Globe
+  setText("popoverLocationName", locName);
+  setText("stageCoordsHud", formatCoords(data.latitude, data.longitude, 2));
+  setText("observationTime", formatLocalTime(w.time || a.time, meta.timezone_abbreviation || ""));
+  setText("popoverAqiValue", a.european_aqi != null ? Math.round(a.european_aqi) : "--");
+  setText("popoverAqiLabel", euStyle.label);
+  setText(
+    "popoverAqiHint",
+    data.dominant_pollutant ? `Main: ${data.dominant_pollutant.label} (${data.dominant_pollutant.value} µg/m³)` : "Air quality status"
+  );
+  setText("popoverTemp", w.temperature_2m != null ? `${Math.round(w.temperature_2m)}°` : "--°");
+  setText("popoverHum", w.relative_humidity_2m != null ? `${Math.round(w.relative_humidity_2m)}%` : "--%");
+  setText("popoverWind", w.wind_speed_10m != null ? fmtNum(w.wind_speed_10m, 1) : "--");
+
+  const box = document.getElementById("popoverAqiBox");
+  const dot = document.getElementById("popoverStatusDot");
+  if (box) {
+    box.style.background = euStyle.color;
+    box.style.color = euStyle.ink;
   }
+  if (dot) dot.style.background = euStyle.color;
 
-  // Globe Popover
-  const pop = document.getElementById("globePopover");
-  if (pop) {
-    const euStyle = getAqiStyle(a.european_aqi, "eu");
-    pop.hidden = false;
-    setText("popoverLocationName", locName);
-    setText("popoverAqiValue", a.european_aqi != null ? Math.round(a.european_aqi) : "--");
-    setText("popoverAqiLabel", euStyle.label);
-    setText("popoverAqiHint", data.dominant_pollutant ? `Main: ${data.dominant_pollutant.label} (${data.dominant_pollutant.value} µg/m³)` : "Air quality status");
-    setText("popoverTemp", w.temperature_2m != null ? `${Math.round(w.temperature_2m)}°` : "--°");
-    setText("popoverHum", w.relative_humidity_2m != null ? `${Math.round(w.relative_humidity_2m)}%` : "--%");
-    setText("popoverWind", w.wind_speed_10m != null ? fmtNum(w.wind_speed_10m, 1) : "--");
-
-    const box = document.getElementById("popoverAqiBox");
-    const dot = document.getElementById("popoverStatusDot");
-    if (box) box.style.background = euStyle.color;
-    if (dot) dot.style.background = euStyle.color;
-  }
-
-  // Coords HUD
-  setText("stageCoordsHud", `LAT ${Number(data.latitude).toFixed(4)}° · LON ${Number(data.longitude).toFixed(4)}°`);
-
-  // Save button state
   updateSaveButtonState();
 
-  // Footer timestamp
   if (meta.fetched_at) {
     setText("footerUpdated", `Last sync: ${meta.fetched_at.replace("T", " ").slice(0, 19)} UTC`);
   }
 
-  // Partial errors warning
   if (data.errors && Object.keys(data.errors).length > 0) {
     showNotice(`Partial data retrieved: ${Object.values(data.errors).join(" ")}`, "warning");
   }
 }
 
-function renderAqiCard(data) {
+function renderAqiCell(data) {
   if (!data) return;
   const a = data.air_quality || {};
-  const isUs = state.aqiScale === "us";
-  const value = isUs ? a.us_aqi : a.european_aqi;
+  const value = state.aqiScale === "us" ? a.us_aqi : a.european_aqi;
   const style = getAqiStyle(value, state.aqiScale);
 
   setText("aqiValue", value != null ? Math.round(value) : "--");
@@ -252,20 +227,8 @@ function renderAqiCard(data) {
     badge.className = `aqi-badge ${style.cssClass}`;
   }
   const dom = data.dominant_pollutant;
-  setText("aqiDominant", dom ? `Dominant: ${dom.label} (${dom.value} ${dom.unit})` : "Dominant pollutant unavailable");
-
-  const fill = document.getElementById("aqiMeterFill");
-  if (fill) {
-    const maxScale = isUs ? 200 : 120;
-    const pct = value != null ? Math.min((Number(value) / maxScale) * 100, 100) : 0;
-    fill.style.width = `${pct}%`;
-    fill.style.background = style.color;
-  }
+  setText("aqiDominant", dom ? `Main pollutant: ${dom.label} (${dom.value} ${dom.unit})` : "Pollutant data unavailable");
 }
-
-// ==========================================
-// RENDER ALERTS, FORECAST, POLLUTANTS, INSIGHTS
-// ==========================================
 
 function renderAlerts(alerts) {
   const list = document.getElementById("alertsList");
@@ -284,7 +247,7 @@ function renderAlerts(alerts) {
           <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
           <polyline points="22 4 12 14.01 9 11.01"/>
         </svg>
-        <span>No live or 7-day forecast measurements currently cross EarthPulse health, air quality, or severe-weather alert thresholds.</span>
+        <span>No live or 7-day forecast measurements currently cross alert thresholds.</span>
       </div>`;
     return;
   }
@@ -297,8 +260,8 @@ function renderAlerts(alerts) {
   list.innerHTML = arr
     .map((al) => {
       const sourceBadge = al.source === "live"
-        ? `<span class="badge badge--live">LIVE</span>`
-        : `<span class="badge badge--forecast">FORECAST</span>`;
+        ? `<span class="badge badge--live">Live</span>`
+        : `<span class="badge badge--forecast">Forecast</span>`;
       const sevClass = al.severity === "critical" ? "badge--critical" : al.severity === "warning" ? "badge--warning" : al.severity === "advisory" ? "badge--advisory" : "badge--neutral";
       return `
         <article class="alert-card sev-${escapeHtml(al.severity)}">
@@ -322,7 +285,7 @@ function renderForecast(daily) {
   if (!grid) return;
   const times = daily?.time || [];
   if (!times.length) {
-    grid.innerHTML = `<div class="chart-empty" style="position:static;grid-column:1/-1;">7-day forecast unavailable for this location.</div>`;
+    grid.innerHTML = `<div class="chart-empty" style="position:static;grid-column:1/-1;">7-day forecast unavailable.</div>`;
     return;
   }
 
@@ -348,8 +311,8 @@ function renderForecast(daily) {
             <span class="forecast-min">${tMin != null ? Math.round(tMin) + "°" : "--"}</span>
           </div>
           <div class="forecast-meta">
-            <span title="Precipitation probability">${rain != null ? `${Math.round(rain)}% rain` : "-- rain"}</span>
-            ${uv != null ? `<span title="Peak UV index">UV ${Math.round(uv)}</span>` : ""}
+            <span>${rain != null ? `${Math.round(rain)}%` : "--"}</span>
+            ${uv != null ? `<span>UV ${Math.round(uv)}</span>` : ""}
           </div>
         </div>`;
     })
@@ -366,9 +329,9 @@ function renderPollutants(air) {
     const bar = document.getElementById(spec.barId);
     if (bar) {
       bar.style.width = `${Math.min(pct, 100)}%`;
-      bar.style.background = pct > 150 ? "#dc2626" : pct > 100 ? "#ea580c" : pct > 75 ? "#d97706" : "#0f9f78";
+      bar.style.background = pct > 150 ? "#f87171" : pct > 100 ? "#fb923c" : pct > 75 ? "#fbbf24" : "#2dd4bf";
     }
-    setText(spec.noteId, num != null ? `${pct}% of WHO limit · ${spec.desc}` : spec.desc);
+    setText(spec.noteId, num != null ? `${pct}% of WHO guideline · ${spec.desc}` : spec.desc);
   });
 }
 
@@ -376,14 +339,14 @@ function renderInsights(insights) {
   const grid = document.getElementById("insightsGrid");
   if (!grid) return;
   if (!insights?.length) {
-    grid.innerHTML = `<div class="chart-empty" style="position:static;grid-column:1/-1;">Insights will appear once environmental readings are loaded.</div>`;
+    grid.innerHTML = `<div class="chart-empty" style="position:static;grid-column:1/-1;">Environmental insights will populate once live data loads.</div>`;
     return;
   }
   grid.innerHTML = insights
     .map((ins) => {
       const badgeClass = ins.source === "forecast" ? "badge--forecast" : "badge--good";
       return `
-        <article class="card insight-card sev-${escapeHtml(ins.severity)}">
+        <article class="insight-card sev-${escapeHtml(ins.severity)}">
           <div class="insight-head">
             <span class="insight-cat">${escapeHtml(ins.category)}</span>
             <span class="badge ${badgeClass}">${escapeHtml(ins.source)}</span>
@@ -396,7 +359,7 @@ function renderInsights(insights) {
 }
 
 // ==========================================
-// LOAD LOCATION (CORE ORCHESTRATOR)
+// LOAD LOCATION
 // ==========================================
 
 async function loadLocation(lat, lon, explicitName = null, { fly = true } = {}) {
@@ -412,7 +375,7 @@ async function loadLocation(lat, lon, explicitName = null, { fly = true } = {}) 
         : fetchReverse(lat, lon).then((r) => r.display_name).catch(() => formatCoords(lat, lon, 2)),
     ]);
 
-    if (seq !== state.requestSeq) return; // stale request
+    if (seq !== state.requestSeq) return;
 
     const loc = { name: resolvedName, lat: envData.latitude, lon: envData.longitude };
     state.location = loc;
@@ -434,7 +397,6 @@ async function loadLocation(lat, lon, explicitName = null, { fly = true } = {}) 
     }
     highlightStationCard(loc.lat, loc.lon);
 
-    // Fetch real historical data asynchronously without blocking primary paint
     state.historyData = null;
     fetchHistory(loc.lat, loc.lon, 14)
       .then((hist) => {
@@ -448,15 +410,16 @@ async function loadLocation(lat, lon, explicitName = null, { fly = true } = {}) 
       });
   } catch (err) {
     if (seq !== state.requestSeq) return;
-    showNotice(err.message || "Unable to load environmental data for this location.");
+    showNotice(err.message || "Environmental data is temporarily unavailable. Please try again.");
     setText("weatherDescription", "Data unavailable");
+    setText("popoverAqiLabel", "Unavailable");
   } finally {
     if (seq === state.requestSeq) setLoadingState(false);
   }
 }
 
 // ==========================================
-// AUTOCOMPLETE SEARCH (MAIN + COMPARE)
+// AUTOCOMPLETE SEARCH
 // ==========================================
 
 function bindAutocomplete(inputId, listId, onPick, onEnterSubmit = null) {
@@ -554,9 +517,7 @@ function bindAutocomplete(inputId, listId, onPick, onEnterSubmit = null) {
     }
   });
 
-  input.addEventListener("blur", () => {
-    setTimeout(closeList, 160);
-  });
+  input.addEventListener("blur", () => setTimeout(closeList, 160));
 
   function updateActive() {
     list.querySelectorAll(".suggestion-item").forEach((el, i) => {
@@ -567,14 +528,14 @@ function bindAutocomplete(inputId, listId, onPick, onEnterSubmit = null) {
 
 async function handleTextSearch(query) {
   if (!query || query.length < 2) {
-    showNotice("Please enter at least 2 characters to search for a location.", "info");
+    showNotice("Enter at least 2 characters to search for a city.", "info");
     return;
   }
   try {
     setLoadingState(true);
     const data = await fetchSearch(query, 1);
     if (!data.results?.length) {
-      showNotice(`No location found matching "${query}". Try another city name.`, "warning");
+      showNotice(`No location found matching "${query}". Try another city.`, "warning");
       return;
     }
     const r = data.results[0];
@@ -587,7 +548,7 @@ async function handleTextSearch(query) {
 }
 
 // ==========================================
-// COMPARISON FEATURE
+// COMPARISON
 // ==========================================
 
 function renderCompareChips() {
@@ -606,14 +567,14 @@ function renderCompareChips() {
 
 function addToCompare(loc) {
   if (state.compareList.length >= 4) {
-    showNotice("You can compare up to 4 locations at once. Remove one to add another.", "info");
+    showNotice("Compare supports up to 4 cities. Remove one to add another.", "info");
     return;
   }
   const dup = state.compareList.some(
     (c) => Math.abs(c.lat - loc.lat) < 0.05 && Math.abs(c.lon - loc.lon) < 0.05
   );
   if (dup) {
-    showNotice(`${loc.name.split(",")[0]} is already in the comparison list.`, "info");
+    showNotice(`${loc.name.split(",")[0]} is already in the comparison.`, "info");
     return;
   }
   state.compareList.push(loc);
@@ -628,12 +589,12 @@ async function runComparison() {
 
   if (state.compareList.length < 2) {
     thead.innerHTML = `<th>Metric</th>`;
-    tbody.innerHTML = `<tr><td colspan="2" style="color:var(--ink-muted);">Select at least 2 cities to compare side by side.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="2" style="color:var(--text-muted);">Select at least 2 cities to compare side by side.</td></tr>`;
     renderCompareChart([], state.compareMetric);
     return;
   }
 
-  tbody.innerHTML = `<tr><td colspan="${state.compareList.length + 1}" style="color:var(--ink-muted);">Loading live comparison data…</td></tr>`;
+  tbody.innerHTML = `<tr><td colspan="${state.compareList.length + 1}" style="color:var(--text-muted);">Loading live comparison data…</td></tr>`;
 
   try {
     const res = await fetchCompare(state.compareList);
@@ -646,60 +607,15 @@ async function runComparison() {
     thead.innerHTML = `<th>Metric</th>` + enriched.map((l) => `<th>${escapeHtml(l.name.split(",")[0])}</th>`).join("");
 
     const rows = [
-      {
-        label: "Temperature",
-        getter: (l) => l.weather?.temperature_2m,
-        format: (v) => (v != null ? `${fmtNum(v, 1)} °C` : "--"),
-        best: null,
-      },
-      {
-        label: "Condition",
-        getter: (l) => l.weather_meta?.label,
-        format: (v) => v || "--",
-        best: null,
-      },
-      {
-        label: "European AQI",
-        getter: (l) => l.air_quality?.european_aqi,
-        format: (v, l) => (v != null ? `${Math.round(v)} (${l.aqi_classification?.label || ""})` : "--"),
-        best: "min",
-      },
-      {
-        label: "PM2.5 (µg/m³)",
-        getter: (l) => l.air_quality?.pm2_5,
-        format: (v) => (v != null ? fmtNum(v, 1) : "--"),
-        best: "min",
-      },
-      {
-        label: "PM10 (µg/m³)",
-        getter: (l) => l.air_quality?.pm10,
-        format: (v) => (v != null ? fmtNum(v, 1) : "--"),
-        best: "min",
-      },
-      {
-        label: "Humidity",
-        getter: (l) => l.weather?.relative_humidity_2m,
-        format: (v) => (v != null ? `${Math.round(v)}%` : "--"),
-        best: null,
-      },
-      {
-        label: "Wind Speed",
-        getter: (l) => l.weather?.wind_speed_10m,
-        format: (v) => (v != null ? `${fmtNum(v, 1)} km/h` : "--"),
-        best: null,
-      },
-      {
-        label: "Health Index",
-        getter: (l) => l.health_indicator?.score,
-        format: (v) => (v != null ? `${v} / 100` : "--"),
-        best: "max",
-      },
-      {
-        label: "Active Alerts",
-        getter: (l) => l.alerts_count,
-        format: (v) => (v != null ? String(v) : "--"),
-        best: "min",
-      },
+      { label: "Temperature", getter: (l) => l.weather?.temperature_2m, format: (v) => (v != null ? `${fmtNum(v, 1)} °C` : "--"), best: null },
+      { label: "Condition", getter: (l) => l.weather_meta?.label, format: (v) => v || "--", best: null },
+      { label: "European AQI", getter: (l) => l.air_quality?.european_aqi, format: (v, l) => (v != null ? `${Math.round(v)} (${l.aqi_classification?.label || ""})` : "--"), best: "min" },
+      { label: "PM2.5 (µg/m³)", getter: (l) => l.air_quality?.pm2_5, format: (v) => (v != null ? fmtNum(v, 1) : "--"), best: "min" },
+      { label: "PM10 (µg/m³)", getter: (l) => l.air_quality?.pm10, format: (v) => (v != null ? fmtNum(v, 1) : "--"), best: "min" },
+      { label: "Humidity", getter: (l) => l.weather?.relative_humidity_2m, format: (v) => (v != null ? `${Math.round(v)}%` : "--"), best: null },
+      { label: "Wind Speed", getter: (l) => l.weather?.wind_speed_10m, format: (v) => (v != null ? `${fmtNum(v, 1)} km/h` : "--"), best: null },
+      { label: "Health Index", getter: (l) => l.health_indicator?.score, format: (v) => (v != null ? `${v} / 100` : "--"), best: "max" },
+      { label: "Alerts", getter: (l) => l.alerts_count, format: (v) => (v != null ? String(v) : "--"), best: "min" },
     ];
 
     tbody.innerHTML = rows
@@ -717,7 +633,7 @@ async function runComparison() {
             <td>${escapeHtml(row.label)}</td>
             ${enriched
               .map((l, idx) => {
-                if (l.error) return `<td style="color:var(--very-poor);">Error</td>`;
+                if (l.error) return `<td style="color:var(--very-poor);">Unavailable</td>`;
                 const v = vals[idx];
                 const isBest = targetBest !== null && v === targetBest;
                 return `<td class="${isBest ? "compare-best" : ""}">${escapeHtml(row.format(v, l))}</td>`;
@@ -730,11 +646,12 @@ async function runComparison() {
     renderCompareChart(enriched, state.compareMetric);
   } catch (err) {
     tbody.innerHTML = `<tr><td colspan="${state.compareList.length + 1}" style="color:var(--very-poor);">${escapeHtml(err.message)}</td></tr>`;
+    renderCompareChart([], state.compareMetric);
   }
 }
 
 // ==========================================
-// GLOBAL EXPLORER & SAVED LOCATIONS
+// EXPLORER & SAVED
 // ==========================================
 
 function renderStations() {
@@ -757,7 +674,7 @@ function renderStations() {
   else items.sort((a, b) => a.short.localeCompare(b.short));
 
   if (!items.length) {
-    grid.innerHTML = `<div class="chart-empty" style="position:static;grid-column:1/-1;">No global stations match the selected AQI filter.</div>`;
+    grid.innerHTML = `<div class="chart-empty" style="position:static;grid-column:1/-1;">No stations match this AQI filter.</div>`;
     return;
   }
 
@@ -780,8 +697,8 @@ function renderStations() {
             <span class="subtle-note">${escapeHtml(s.weather_label || "")}</span>
           </div>
           <div class="station-foot">
-            <span>PM2.5: ${s.pm2_5 != null ? fmtNum(s.pm2_5, 1) : "--"} µg/m³</span>
-            <span>Hum: ${s.relative_humidity_2m != null ? Math.round(s.relative_humidity_2m) + "%" : "--"}</span>
+            <span>PM2.5 ${s.pm2_5 != null ? fmtNum(s.pm2_5, 1) : "--"} µg/m³</span>
+            <span>Hum ${s.relative_humidity_2m != null ? Math.round(s.relative_humidity_2m) + "%" : "--"}</span>
           </div>
         </button>`;
     })
@@ -810,7 +727,7 @@ function renderSavedLocations() {
       (loc, idx) => `
       <span class="chip">
         <button type="button" style="border:none;background:none;font-weight:600;" data-jump-saved="${idx}">${escapeHtml(loc.name.split(",")[0])}</button>
-        <button type="button" style="border:none;background:none;color:var(--ink-faint);" data-del-saved="${idx}" aria-label="Remove saved location">&times;</button>
+        <button type="button" style="border:none;background:none;color:var(--text-muted);" data-del-saved="${idx}" aria-label="Remove saved location">&times;</button>
       </span>`
     )
     .join("");
@@ -823,7 +740,7 @@ function updateSaveButtonState() {
     (s) => Math.abs(s.lat - state.location.lat) < 0.05 && Math.abs(s.lon - state.location.lon) < 0.05
   );
   btn.classList.toggle("is-saved", saved);
-  btn.title = saved ? "Remove from saved locations" : "Save location to favorites";
+  btn.title = saved ? "Remove from saved locations" : "Save location";
 }
 
 function toggleSaveCurrent() {
@@ -838,7 +755,7 @@ function toggleSaveCurrent() {
 }
 
 // ==========================================
-// MODALS: HEALTH BREAKDOWN & REPORT
+// MODALS
 // ==========================================
 
 function openHealthModal() {
@@ -847,7 +764,7 @@ function openHealthModal() {
   if (!modal || !body) return;
   const hi = state.envData?.health_indicator;
   if (!hi) {
-    body.innerHTML = `<p class="subtle-note">Health score breakdown is unavailable until location readings load.</p>`;
+    body.innerHTML = `<p class="subtle-note">Health index breakdown is available once live readings load.</p>`;
   } else {
     const labels = {
       air_quality: "Air Quality (55% weight)",
@@ -855,14 +772,14 @@ function openHealthModal() {
       atmospheric_balance: "Humidity / Wind / UV Balance (20% weight)",
     };
     body.innerHTML = `
-      <div style="display:flex;align-items:baseline;justify-content:space-between;">
+      <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px;">
         <div>
-          <span class="card-label">Overall Score · ${escapeHtml(state.location.name)}</span>
-          <div style="font-family:var(--font-display);font-size:38px;font-weight:800;color:var(--ink);">${hi.score} <span style="font-size:18px;color:var(--ink-muted);">/ 100</span></div>
+          <span class="card-label">${escapeHtml(state.location.name)}</span>
+          <div style="font-family:var(--font-display);font-size:38px;font-weight:800;color:var(--text);">${hi.score} <span style="font-size:18px;color:var(--text-muted);">/ 100</span></div>
         </div>
         <span class="badge badge--good">${escapeHtml(hi.label)}</span>
       </div>
-      <div style="display:flex;flex-direction:column;gap:12px;">
+      <div style="display:flex;flex-direction:column;gap:14px;">
         ${Object.entries(hi.components)
           .map(
             ([k, v]) => `
@@ -893,7 +810,7 @@ function openReportModal() {
     if (title) title.textContent = state.location.name;
     body.innerHTML = `
       <p class="subtle-note mono">
-        ${escapeHtml(formatCoords(d.latitude, d.longitude))} · ${escapeHtml(d.metadata?.timezone || "UTC")} · Generated ${escapeHtml((d.metadata?.fetched_at || "").replace("T", " ").slice(0, 19))} UTC
+        ${escapeHtml(formatCoords(d.latitude, d.longitude, 4))} · ${escapeHtml(d.metadata?.timezone || "UTC")} · ${escapeHtml((d.metadata?.fetched_at || "").replace("T", " ").slice(0, 19))} UTC
       </p>
       <div class="report-grid">
         <div class="report-stat"><span>Health Index</span><strong>${hi ? `${hi.score}/100 (${hi.label})` : "--"}</strong></div>
@@ -915,29 +832,19 @@ function openReportModal() {
           ${(d.alerts || []).map((al) => `<li><strong>[${escapeHtml(al.source.toUpperCase())} · ${escapeHtml(al.severity.toUpperCase())}] ${escapeHtml(al.title)}:</strong> ${escapeHtml(al.message)}</li>`).join("") || "<li>No live or forecast threshold alerts currently active.</li>"}
         </ul>
       </div>
-      <p class="subtle-note">Sources: Open-Meteo Weather &amp; Forecast API, Open-Meteo Air Quality API (CAMS). WHO 2021 short-term guideline benchmarks.</p>`;
+      <p class="subtle-note">Providers: Open-Meteo Weather &amp; Air Quality APIs (CAMS). WHO 2021 short-term guideline benchmarks.</p>`;
   }
   modal.hidden = false;
 }
 
 function downloadReport(format) {
   if (!state.envData) return;
-  const url = getReportUrl(state.location.lat, state.location.lon, state.location.name, format);
   const a = document.createElement("a");
-  a.href = url;
+  a.href = getReportUrl(state.location.lat, state.location.lon, state.location.name, format);
   a.download = "";
   document.body.appendChild(a);
   a.click();
   a.remove();
-}
-
-// ==========================================
-// UTILITY
-// ==========================================
-
-function setText(id, val) {
-  const el = document.getElementById(id);
-  if (el) el.textContent = val;
 }
 
 function bindTabGroup(selector, dataAttr, onChange) {
@@ -951,12 +858,7 @@ function bindTabGroup(selector, dataAttr, onChange) {
   });
 }
 
-// ==========================================
-// BOOTSTRAP EVENTS & APP
-// ==========================================
-
 function bindEvents() {
-  // Search form
   const form = document.getElementById("searchForm");
   const cityInput = document.getElementById("cityInput");
   form?.addEventListener("submit", (evt) => {
@@ -988,39 +890,32 @@ function bindEvents() {
     addToCompare({ name: item.display_name, lat: item.latitude, lon: item.longitude });
   });
 
-  // Quick cities
   document.querySelectorAll(".quick-cities .chip").forEach((chip) => {
     chip.addEventListener("click", () => {
       loadLocation(Number(chip.dataset.lat), Number(chip.dataset.lon), chip.dataset.name);
     });
   });
 
-  // Notice dismiss
   document.getElementById("statusBannerDismiss")?.addEventListener("click", hideNotice);
 
-  // Locate me
   document.getElementById("locateMeBtn")?.addEventListener("click", () => {
     if (!navigator.geolocation) {
-      showNotice("Geolocation is not supported by your browser.", "info");
+      showNotice("Geolocation is not supported by this browser.", "info");
       return;
     }
-    showNotice("Requesting your current location…", "info");
+    showNotice("Requesting device location…", "info");
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         hideNotice();
         loadLocation(pos.coords.latitude, pos.coords.longitude, null);
       },
-      () => {
-        showNotice("Location permission was denied or unavailable. Use the search box instead.", "warning");
-      },
+      () => showNotice("Location permission was denied or unavailable. Use the search bar instead.", "warning"),
       { timeout: 10000 }
     );
   });
 
-  // Save location
   document.getElementById("saveLocationBtn")?.addEventListener("click", toggleSaveCurrent);
 
-  // Saved list clicks
   document.getElementById("savedLocationsList")?.addEventListener("click", (evt) => {
     const jump = evt.target.closest("[data-jump-saved]");
     const del = evt.target.closest("[data-del-saved]");
@@ -1035,13 +930,10 @@ function bindEvents() {
     }
   });
 
-  // AQI scale mini toggle
   bindTabGroup("[data-aqi-scale]", "aqiScale", (scale) => {
     state.aqiScale = scale;
-    renderAqiCard(state.envData);
+    renderAqiCell(state.envData);
   });
-
-  // Chart tabs
   bindTabGroup("[data-weather-chart]", "weatherChart", (mode) => {
     state.weatherChartMode = mode;
     renderWeatherTrendChart(state.envData?.hourly, mode);
@@ -1059,7 +951,6 @@ function bindEvents() {
     renderCompareChart(state.comparePayload, metric);
   });
 
-  // Globe / Map controls
   document.getElementById("modeGlobeBtn")?.addEventListener("click", () => {
     earth.setMode("globe");
     setText("stageStatusText", `3D Earth${state.radarEnabled ? " · Live Radar" : " · Live AQI Pins"}`);
@@ -1079,8 +970,8 @@ function bindEvents() {
 
   document.getElementById("toggleBaseLayerBtn")?.addEventListener("click", (evt) => {
     const style = earth.toggleBaseStyle();
-    evt.currentTarget.textContent = style === "satellite" ? "Satellite" : "Light Map";
-    evt.currentTarget.classList.toggle("is-active", style === "light");
+    evt.currentTarget.textContent = style === "satellite" ? "Satellite" : "Dark Map";
+    evt.currentTarget.classList.toggle("is-active", style === "dark");
   });
 
   document.getElementById("toggleLightingBtn")?.addEventListener("click", (evt) => {
@@ -1095,7 +986,7 @@ function bindEvents() {
         try {
           const r = await fetchRadar();
           if (!r.available || !r.tile_url) {
-            showNotice(r.error || "Live precipitation radar is temporarily unavailable.", "info");
+            showNotice(r.error || "Live precipitation radar is currently unavailable.", "info");
             return;
           }
           state.radarData = r;
@@ -1109,7 +1000,7 @@ function bindEvents() {
       const pill = document.getElementById("radarTimestampPill");
       if (pill && state.radarData.time_iso) {
         pill.hidden = false;
-        setText("radarTimestampText", `Radar: ${state.radarData.time_iso.slice(11, 16)} UTC`);
+        setText("radarTimestampText", `Radar ${state.radarData.time_iso.slice(11, 16)} UTC`);
       }
     } else {
       state.radarEnabled = earth.setRadarOverlay(null, false);
@@ -1120,7 +1011,6 @@ function bindEvents() {
     setText("stageStatusText", `${earth.getMode() === "map" ? "2D Map" : "3D Earth"}${state.radarEnabled ? " · Live Radar" : " · Live AQI Pins"}`);
   });
 
-  // Comparison actions
   document.getElementById("addToCompareBtn")?.addEventListener("click", () => {
     addToCompare({ ...state.location });
     document.getElementById("compare")?.scrollIntoView({ behavior: "smooth" });
@@ -1146,7 +1036,6 @@ function bindEvents() {
     runComparison();
   });
 
-  // Explorer controls
   document.getElementById("explorerFilter")?.addEventListener("change", renderStations);
   document.getElementById("explorerSort")?.addEventListener("change", renderStations);
   document.getElementById("stationGrid")?.addEventListener("click", (evt) => {
@@ -1156,10 +1045,8 @@ function bindEvents() {
     document.getElementById("overview")?.scrollIntoView({ behavior: "smooth" });
   });
 
-  // Modals
   document.getElementById("healthDetailsBtn")?.addEventListener("click", openHealthModal);
   document.getElementById("openReportBtn")?.addEventListener("click", openReportModal);
-  document.getElementById("quickReportBtn")?.addEventListener("click", openReportModal);
   document.getElementById("downloadCsvBtn")?.addEventListener("click", () => downloadReport("csv"));
   document.getElementById("downloadJsonBtn")?.addEventListener("click", () => downloadReport("json"));
   document.getElementById("downloadMdBtn")?.addEventListener("click", () => downloadReport("markdown"));
@@ -1177,7 +1064,6 @@ function bindEvents() {
     });
   });
 
-  // Mobile nav
   const mobileBtn = document.getElementById("mobileMenuBtn");
   const mobileNav = document.getElementById("mobileNav");
   mobileBtn?.addEventListener("click", () => {
@@ -1192,12 +1078,11 @@ function bindEvents() {
     });
   });
 
-  // Active nav link highlight on scroll
   const navLinks = Array.from(document.querySelectorAll(".nav-link"));
   window.addEventListener("scroll", () => {
     const y = window.scrollY + 130;
     let current = "overview";
-    ["overview", "analytics", "insights", "compare", "explorer"].forEach((id) => {
+    ["overview", "analytics", "insights", "compare"].forEach((id) => {
       const sec = document.getElementById(id);
       if (sec && sec.offsetTop <= y) current = id;
     });
@@ -1213,17 +1098,20 @@ async function init() {
 
   earth = createEarthController({
     onSelectLocation: (lat, lon, name) => loadLocation(lat, lon, name),
-    onHoverCoords: (lat, lon) => setText("stageCoordsHud", `LAT ${lat.toFixed(4)}° · LON ${lon.toFixed(4)}°`),
+    onHoverCoords: (lat, lon) => setText("stageCoordsHud", formatCoords(lat, lon, 2)),
   });
   earth.init();
 
-  // Check backend health pill
   fetchHealth()
-    .then(() => setText("liveDataPillText", "Live · Open-Meteo"))
-    .catch(() => setText("liveDataPillText", "Offline"));
+    .then(() => setText("liveDataPillText", "Live"))
+    .catch(() => {
+      setText("liveDataPillText", "Offline");
+      const dot = document.getElementById("liveDot");
+      if (dot) dot.style.background = "#f87171";
+    });
 
-  // Load initial city + global station markers + default comparison in parallel
-  loadLocation(state.location.lat, state.location.lon, state.location.name, { fly: false });
+  // Load primary location first so caches seed cleanly before secondary batched requests
+  await loadLocation(state.location.lat, state.location.lon, state.location.name, { fly: false });
 
   fetchFeatured()
     .then((res) => {
@@ -1239,7 +1127,6 @@ async function init() {
   runComparison();
 }
 
-// Since scripts load with `defer` / `type="module"`, wait until Cesium/Leaflet/Chart globals are ready.
 if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", init);
 } else {

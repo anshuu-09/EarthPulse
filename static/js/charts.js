@@ -1,21 +1,23 @@
-// Chart.js 4.4.8 visualizations (explicit light-mode hex colors — never CSS vars inside canvas).
+// Chart.js 4.4.8 visualizations — 100% calibrated for dark midnight-navy surfaces.
 
 import { POLLUTANT_SPECS } from "./constants.js";
 
 const PALETTE = {
-  ink: "#0b1e34",
-  secondary: "#334e68",
-  muted: "#64748b",
-  grid: "rgba(11, 30, 52, 0.06)",
-  emerald: "#0f9f78",
-  emeraldSoft: "rgba(15, 159, 120, 0.14)",
-  blue: "#0284c7",
-  blueSoft: "rgba(2, 132, 199, 0.14)",
-  amber: "#d97706",
-  amberSoft: "rgba(217, 119, 6, 0.14)",
-  rose: "#dc2626",
-  slate: "#64748b",
-  compareColors: ["#0f9f78", "#0284c7", "#d97706", "#7c3aed"],
+  text: "#eef2f7",
+  secondary: "#9fb0c5",
+  muted: "#6b7f99",
+  grid: "rgba(148, 163, 184, 0.08)",
+  border: "rgba(148, 163, 184, 0.14)",
+  teal: "#2dd4bf",
+  tealSoft: "rgba(45, 212, 191, 0.14)",
+  cyan: "#38bdf8",
+  cyanSoft: "rgba(56, 189, 248, 0.14)",
+  amber: "#fbbf24",
+  amberSoft: "rgba(251, 191, 36, 0.14)",
+  orange: "#fb923c",
+  red: "#f87171",
+  violet: "#a78bfa",
+  violetSoft: "rgba(167, 139, 250, 0.14)",
 };
 
 const FONT = {
@@ -56,19 +58,21 @@ function baseOptions(yTitle = "", extra = {}) {
         align: "end",
         labels: {
           color: PALETTE.secondary,
-          font: { ...FONT, weight: "600" },
-          boxWidth: 10,
-          boxHeight: 10,
+          font: { ...FONT, weight: "500" },
+          boxWidth: 8,
+          boxHeight: 8,
           usePointStyle: true,
           pointStyle: "circle",
           padding: 12,
         },
       },
       tooltip: {
-        backgroundColor: "rgba(11, 30, 52, 0.94)",
-        titleColor: "#f8fafc",
-        bodyColor: "#e2e8f0",
-        padding: 10,
+        backgroundColor: "rgba(10, 18, 34, 0.96)",
+        titleColor: PALETTE.text,
+        bodyColor: PALETTE.secondary,
+        borderColor: PALETTE.border,
+        borderWidth: 1,
+        padding: 11,
         cornerRadius: 8,
         titleFont: { ...FONT, weight: "700" },
         bodyFont: FONT,
@@ -79,7 +83,7 @@ function baseOptions(yTitle = "", extra = {}) {
       x: {
         ticks: { color: PALETTE.muted, font: FONT, maxRotation: 0, autoSkip: true, maxTicksLimit: 8 },
         grid: { display: false },
-        border: { color: PALETTE.grid },
+        border: { color: PALETTE.border },
       },
       y: {
         title: yTitle ? { display: true, text: yTitle, color: PALETTE.muted, font: { ...FONT, size: 10.5 } } : undefined,
@@ -94,9 +98,7 @@ function baseOptions(yTitle = "", extra = {}) {
 
 function formatHourLabel(iso) {
   if (!iso || iso.length < 16) return iso || "";
-  const day = iso.slice(5, 10);
-  const hr = iso.slice(11, 16);
-  return `${day} ${hr}`;
+  return `${iso.slice(5, 10)} ${iso.slice(11, 16)}`;
 }
 
 export function renderWeatherTrendChart(hourly, mode = "temp") {
@@ -123,7 +125,7 @@ export function renderWeatherTrendChart(hourly, mode = "temp") {
       label: "Precipitation %",
       data: hourly.precipitation_probability || [],
       type: "bar",
-      backgroundColor: "rgba(2, 132, 199, 0.55)",
+      backgroundColor: "rgba(56, 189, 248, 0.55)",
       borderRadius: 4,
     }];
   } else if (mode === "wind") {
@@ -132,8 +134,8 @@ export function renderWeatherTrendChart(hourly, mode = "temp") {
     datasets = [{
       label: "Wind Speed (km/h)",
       data: hourly.wind_speed_10m || [],
-      borderColor: PALETTE.emerald,
-      backgroundColor: PALETTE.emeraldSoft,
+      borderColor: PALETTE.teal,
+      backgroundColor: PALETTE.tealSoft,
       fill: true,
       tension: 0.35,
       pointRadius: 0,
@@ -141,18 +143,16 @@ export function renderWeatherTrendChart(hourly, mode = "temp") {
     }];
   } else {
     yTitle = "°C";
-    datasets = [
-      {
-        label: "Temperature (°C)",
-        data: hourly.temperature_2m || [],
-        borderColor: PALETTE.blue,
-        backgroundColor: PALETTE.blueSoft,
-        fill: true,
-        tension: 0.35,
-        pointRadius: 0,
-        borderWidth: 2.2,
-      },
-    ];
+    datasets = [{
+      label: "Temperature (°C)",
+      data: hourly.temperature_2m || [],
+      borderColor: PALETTE.cyan,
+      backgroundColor: PALETTE.cyanSoft,
+      fill: true,
+      tension: 0.35,
+      pointRadius: 0,
+      borderWidth: 2.2,
+    }];
   }
 
   destroyChart("weatherTrend");
@@ -177,29 +177,27 @@ export function renderAirTrendChart(hourlyAir, metric = "european_aqi") {
   setEmpty("airTrendEmpty", "airTrendChart", false);
 
   const meta = {
-    european_aqi: { label: "European AQI", unit: "AQI", threshold: 60, thLabel: "EEA Poor (60)", color: PALETTE.emerald, bg: PALETTE.emeraldSoft },
-    pm2_5: { label: "PM2.5 (µg/m³)", unit: "µg/m³", threshold: 15, thLabel: "WHO 24h (15)", color: PALETTE.blue, bg: PALETTE.blueSoft },
+    european_aqi: { label: "European AQI", unit: "AQI", threshold: 60, thLabel: "EEA Poor (60)", color: PALETTE.teal, bg: PALETTE.tealSoft },
+    pm2_5: { label: "PM2.5 (µg/m³)", unit: "µg/m³", threshold: 15, thLabel: "WHO 24h (15)", color: PALETTE.cyan, bg: PALETTE.cyanSoft },
     pm10: { label: "PM10 (µg/m³)", unit: "µg/m³", threshold: 45, thLabel: "WHO 24h (45)", color: PALETTE.amber, bg: PALETTE.amberSoft },
-    ozone: { label: "Ozone O₃ (µg/m³)", unit: "µg/m³", threshold: 100, thLabel: "WHO 8h (100)", color: "#7c3aed", bg: "rgba(124,58,237,0.12)" },
-  }[metric] || { label: metric, unit: "", threshold: null, color: PALETTE.emerald, bg: PALETTE.emeraldSoft };
+    ozone: { label: "Ozone O₃ (µg/m³)", unit: "µg/m³", threshold: 100, thLabel: "WHO 8h (100)", color: PALETTE.violet, bg: PALETTE.violetSoft },
+  }[metric] || { label: metric, unit: "", threshold: null, color: PALETTE.teal, bg: PALETTE.tealSoft };
 
-  const datasets = [
-    {
-      label: meta.label,
-      data: raw,
-      borderColor: meta.color,
-      backgroundColor: meta.bg,
-      fill: true,
-      tension: 0.35,
-      pointRadius: 0,
-      borderWidth: 2.2,
-    },
-  ];
+  const datasets = [{
+    label: meta.label,
+    data: raw,
+    borderColor: meta.color,
+    backgroundColor: meta.bg,
+    fill: true,
+    tension: 0.35,
+    pointRadius: 0,
+    borderWidth: 2.2,
+  }];
   if (meta.threshold != null) {
     datasets.push({
       label: meta.thLabel,
       data: times.map(() => meta.threshold),
-      borderColor: "rgba(220, 38, 38, 0.55)",
+      borderColor: "rgba(248, 113, 113, 0.65)",
       borderDash: [5, 5],
       borderWidth: 1.5,
       pointRadius: 0,
@@ -233,10 +231,10 @@ export function renderPollutionChart(air) {
     rawVals[idx] != null ? Math.round((rawVals[idx] / p.limit) * 100) : 0
   );
   const colors = pctVals.map((pct) => {
-    if (pct > 150) return "#dc2626";
-    if (pct > 100) return "#ea580c";
-    if (pct > 75) return "#d97706";
-    return "#0f9f78";
+    if (pct > 150) return "#f87171";
+    if (pct > 100) return "#fb923c";
+    if (pct > 75) return "#fbbf24";
+    return "#2dd4bf";
   });
 
   destroyChart("pollution");
@@ -244,22 +242,24 @@ export function renderPollutionChart(air) {
     type: "bar",
     data: {
       labels,
-      datasets: [
-        {
-          label: "% of WHO 2021 Guideline",
-          data: pctVals,
-          backgroundColor: colors,
-          borderRadius: 6,
-          barThickness: 18,
-        },
-      ],
+      datasets: [{
+        label: "% of WHO 2021 Guideline",
+        data: pctVals,
+        backgroundColor: colors,
+        borderRadius: 6,
+        barThickness: 18,
+      }],
     },
     options: {
       ...baseOptions("% of WHO guideline", {
         plugins: {
           legend: { display: false },
           tooltip: {
-            backgroundColor: "rgba(11, 30, 52, 0.94)",
+            backgroundColor: "rgba(10, 18, 34, 0.96)",
+            titleColor: PALETTE.text,
+            bodyColor: PALETTE.secondary,
+            borderColor: PALETTE.border,
+            borderWidth: 1,
             callbacks: {
               label(ctx) {
                 const spec = POLLUTANT_SPECS[ctx.dataIndex];
@@ -270,7 +270,6 @@ export function renderPollutionChart(air) {
             },
           },
         },
-        y: { grid: { display: false } },
       }),
       indexAxis: "y",
       scales: {
@@ -282,7 +281,7 @@ export function renderPollutionChart(air) {
           border: { display: false },
         },
         y: {
-          ticks: { color: PALETTE.ink, font: { ...FONT, weight: "700" } },
+          ticks: { color: PALETTE.text, font: { ...FONT, weight: "600" } },
           grid: { display: false },
           border: { display: false },
         },
@@ -315,8 +314,8 @@ export function renderHistoryChart(historyPayload, mode = "weather") {
           {
             label: "Mean EU AQI",
             data: aq.daily.european_aqi || [],
-            borderColor: PALETTE.emerald,
-            backgroundColor: PALETTE.emeraldSoft,
+            borderColor: PALETTE.teal,
+            backgroundColor: PALETTE.tealSoft,
             fill: true,
             tension: 0.3,
             borderWidth: 2.2,
@@ -325,7 +324,7 @@ export function renderHistoryChart(historyPayload, mode = "weather") {
           {
             label: "Mean PM2.5 (µg/m³)",
             data: aq.daily.pm2_5 || [],
-            borderColor: PALETTE.blue,
+            borderColor: PALETTE.cyan,
             backgroundColor: "transparent",
             tension: 0.3,
             borderWidth: 2,
@@ -357,8 +356,8 @@ export function renderHistoryChart(historyPayload, mode = "weather") {
         {
           label: "Daily Max (°C)",
           data: wh.daily.temperature_2m_max || [],
-          borderColor: "#ea580c",
-          backgroundColor: "rgba(234, 88, 12, 0.08)",
+          borderColor: PALETTE.orange,
+          backgroundColor: "rgba(251, 146, 60, 0.1)",
           fill: "+1",
           tension: 0.3,
           borderWidth: 2,
@@ -367,7 +366,7 @@ export function renderHistoryChart(historyPayload, mode = "weather") {
         {
           label: "Daily Min (°C)",
           data: wh.daily.temperature_2m_min || [],
-          borderColor: PALETTE.blue,
+          borderColor: PALETTE.cyan,
           backgroundColor: "transparent",
           tension: 0.3,
           borderWidth: 2,
@@ -398,50 +397,20 @@ export function renderCompareChart(items, metricGroup = "air") {
   if (metricGroup === "temp") {
     yTitle = "°C / Score";
     datasets = [
-      {
-        label: "Temperature (°C)",
-        data: valid.map((it) => it.weather?.temperature_2m ?? null),
-        backgroundColor: PALETTE.blue,
-        borderRadius: 6,
-      },
-      {
-        label: "Health Index (0-100)",
-        data: valid.map((it) => it.health_indicator?.score ?? null),
-        backgroundColor: PALETTE.emerald,
-        borderRadius: 6,
-      },
+      { label: "Temperature (°C)", data: valid.map((it) => it.weather?.temperature_2m ?? null), backgroundColor: PALETTE.cyan, borderRadius: 6 },
+      { label: "Health Index (0-100)", data: valid.map((it) => it.health_indicator?.score ?? null), backgroundColor: PALETTE.teal, borderRadius: 6 },
     ];
   } else if (metricGroup === "atm") {
     yTitle = "% / km/h";
     datasets = [
-      {
-        label: "Humidity (%)",
-        data: valid.map((it) => it.weather?.relative_humidity_2m ?? null),
-        backgroundColor: PALETTE.blue,
-        borderRadius: 6,
-      },
-      {
-        label: "Wind Speed (km/h)",
-        data: valid.map((it) => it.weather?.wind_speed_10m ?? null),
-        backgroundColor: PALETTE.amber,
-        borderRadius: 6,
-      },
+      { label: "Humidity (%)", data: valid.map((it) => it.weather?.relative_humidity_2m ?? null), backgroundColor: PALETTE.cyan, borderRadius: 6 },
+      { label: "Wind Speed (km/h)", data: valid.map((it) => it.weather?.wind_speed_10m ?? null), backgroundColor: PALETTE.amber, borderRadius: 6 },
     ];
   } else {
     yTitle = "Index / µg/m³";
     datasets = [
-      {
-        label: "European AQI",
-        data: valid.map((it) => it.air_quality?.european_aqi ?? null),
-        backgroundColor: PALETTE.emerald,
-        borderRadius: 6,
-      },
-      {
-        label: "PM2.5 (µg/m³)",
-        data: valid.map((it) => it.air_quality?.pm2_5 ?? null),
-        backgroundColor: PALETTE.amber,
-        borderRadius: 6,
-      },
+      { label: "European AQI", data: valid.map((it) => it.air_quality?.european_aqi ?? null), backgroundColor: PALETTE.teal, borderRadius: 6 },
+      { label: "PM2.5 (µg/m³)", data: valid.map((it) => it.air_quality?.pm2_5 ?? null), backgroundColor: PALETTE.amber, borderRadius: 6 },
     ];
   }
 
