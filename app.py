@@ -111,7 +111,7 @@ def _coord_key(lat, lon):
     return (round(float(lat), 2), round(float(lon), 2))
 
 
-def _do_http_get(url, params, timeout=18, retries=2):
+def _do_http_get(url, params, timeout=10, retries=2):
     """Execute GET with fresh connections and retry on transient socket/5xx errors.
 
     Using Connection: close avoids RemoteDisconnected errors when Open-Meteo
@@ -140,7 +140,7 @@ def _do_http_get(url, params, timeout=18, retries=2):
         raise last_exc
 
 
-def fetch_json(api_name, url, params, cache, key, timeout=18):
+def fetch_json(api_name, url, params, cache, key, timeout=10):
     """Fetch JSON with TTL cache, single-flight coalescing, retries, and stale fallback."""
     cached, hit, fetched_at = cache.get(key, allow_stale=False)
     if hit and cached is not None:
@@ -323,7 +323,7 @@ def _fetch_batch_into_cache(api_name, url, coords, extra_params, cache):
         lons = ",".join(str(item[2]) for item in missing)
         params = {"latitude": lats, "longitude": lons, **extra_params}
         try:
-            resp = _do_http_get(url, params, timeout=20, retries=2)
+            resp = _do_http_get(url, params, timeout=12, retries=2)
             if resp.status_code == 429:
                 retry_after = resp.headers.get("Retry-After")
                 try:

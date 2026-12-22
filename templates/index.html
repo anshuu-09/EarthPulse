@@ -182,46 +182,6 @@
                         </button>
                     </div>
 
-                    <!-- Compact Floating Selected-Location Panel -->
-                    <aside class="globe-popover" id="globePopover" aria-label="Selected location summary">
-                        <div class="popover-head">
-                            <div class="popover-title-wrap">
-                                <span class="popover-dot" id="popoverStatusDot" aria-hidden="true"></span>
-                                <div class="popover-title-stack">
-                                    <strong class="popover-title" id="popoverLocationName">Loading…</strong>
-                                    <span class="popover-coords mono" id="stageCoordsHud">51.51° N, 0.13° W</span>
-                                </div>
-                            </div>
-                            <button type="button" class="icon-btn-sm" id="saveLocationBtn" title="Save location" aria-label="Save location">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                                    <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>
-                                </svg>
-                            </button>
-                        </div>
-
-                        <div class="popover-body">
-                            <div class="popover-aqi-box" id="popoverAqiBox">
-                                <strong id="popoverAqiValue">--</strong>
-                                <span>EU AQI</span>
-                            </div>
-                            <div class="popover-status">
-                                <strong id="popoverAqiLabel">Awaiting data</strong>
-                                <span id="popoverAqiHint">Air quality status</span>
-                            </div>
-                        </div>
-
-                        <div class="popover-metrics">
-                            <div><strong id="popoverTemp">--°</strong><span>Temp</span></div>
-                            <div><strong id="popoverHum">--%</strong><span>Humidity</span></div>
-                            <div><strong id="popoverWind">--</strong><span>km/h</span></div>
-                        </div>
-
-                        <div class="popover-foot">
-                            <span class="mono" id="observationTime">Syncing…</span>
-                            <a href="#analytics">Analytics &darr;</a>
-                        </div>
-                    </aside>
-
                     <!-- Bottom-center mode toggle -->
                     <div class="view-switcher" role="tablist" aria-label="Map mode">
                         <button type="button" role="tab" aria-selected="true" class="view-tab is-active" id="modeGlobeBtn">3D Globe</button>
@@ -240,6 +200,46 @@
                         </button>
                     </div>
                 </div>
+
+                <!-- Selected-Location Panel (floats over globe on desktop, stacks cleanly beneath on mobile) -->
+                <aside class="globe-popover" id="globePopover" aria-label="Selected location summary">
+                    <div class="popover-head">
+                        <div class="popover-title-wrap">
+                            <span class="popover-dot" id="popoverStatusDot" aria-hidden="true"></span>
+                            <div class="popover-title-stack">
+                                <strong class="popover-title" id="popoverLocationName">Loading…</strong>
+                                <span class="popover-coords mono" id="stageCoordsHud">51.51° N, 0.13° W</span>
+                            </div>
+                        </div>
+                        <button type="button" class="icon-btn-sm" id="saveLocationBtn" title="Save location" aria-label="Save location">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>
+                            </svg>
+                        </button>
+                    </div>
+
+                    <div class="popover-body">
+                        <div class="popover-aqi-box" id="popoverAqiBox">
+                            <strong id="popoverAqiValue">--</strong>
+                            <span>EU AQI</span>
+                        </div>
+                        <div class="popover-status">
+                            <strong id="popoverAqiLabel">Awaiting data</strong>
+                            <span id="popoverAqiHint">Air quality status</span>
+                        </div>
+                    </div>
+
+                    <div class="popover-metrics">
+                        <div><strong id="popoverTemp">--°</strong><span>Temp</span></div>
+                        <div><strong id="popoverHum">--%</strong><span>Humidity</span></div>
+                        <div><strong id="popoverWind">--</strong><span>km/h</span></div>
+                    </div>
+
+                    <div class="popover-foot">
+                        <span class="mono" id="observationTime">Syncing…</span>
+                        <a href="#analytics">Analytics &darr;</a>
+                    </div>
+                </aside>
 
                 <div class="stage-footer">
                     <span>Click anywhere on the globe or a marker pin to load live local data.</span>
@@ -595,8 +595,7 @@
                     <a href="https://www.rainviewer.com/" target="_blank" rel="noopener noreferrer">RainViewer Radar</a>
                     <a href="https://cesium.com/platform/cesiumjs/" target="_blank" rel="noopener noreferrer">CesiumJS</a>
                     <a href="https://leafletjs.com/" target="_blank" rel="noopener noreferrer">Leaflet</a>
-                    <a href="https://carto.com/basemaps/" target="_blank" rel="noopener noreferrer">CARTO Dark Matter</a>
-                    <a href="https://www.arcgis.com/" target="_blank" rel="noopener noreferrer">Esri World Imagery</a>
+                    <a href="https://www.arcgis.com/" target="_blank" rel="noopener noreferrer">Esri World Imagery &amp; Dark Canvas</a>
                 </div>
             </div>
         </div>

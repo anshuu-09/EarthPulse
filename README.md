@@ -1,176 +1,117 @@
-# EarthPulse
+# EarthPulse — Environmental Intelligence Platform
 
-
-# 🌍 EarthPulse — Live Environment Monitor
-
-## 🌐 Live Demo
-
-Experience **EarthPulse – Live Environment Monitor** directly in your browser!
-
-🚀 **[Open EarthPulse Web App](https://earthpulse-lnqu.onrender.com/)**
-
-Explore the interactive 3D satellite globe, search for cities, monitor real-time weather and air quality, view pollution analytics, and check the 7-day weather forecast — all in one place.
-
-*No installation required. Simply open the live application and explore!*
-
-EarthPulse is an interactive environmental monitoring dashboard that helps users explore locations around the world and view local weather, air-quality information, and pollution data.
-
-Search for a city or select a point on the 3D globe to explore its environmental conditions.
-
-## ✨ Features
-
-- 🌎 **Interactive 3D Globe:** Explore the planet using CesiumJS with satellite imagery.
-- 🔍 **City Search:** Search for cities and automatically fly the globe to the selected location.
-- 🌤️ **Weather Information:** View temperature, humidity, wind speed, and weather conditions.
-- 🌫️ **Air Quality Monitoring:** View the European Air Quality Index (AQI) and its status.
-- 📊 **Pollution Analytics:** Explore PM2.5, PM10, nitrogen dioxide, sulphur dioxide, carbon monoxide, and ozone readings.
-- 📈 **Pollution Chart:** Compare pollutant readings through interactive charts.
-- 📅 **7-Day Forecast:** View daily weather forecasts for selected locations.
-- 🗺️ **Interactive Street Map:** Explore locations using Leaflet and OpenStreetMap.
-- 📍 **Location Details:** View selected places with latitude and longitude.
-
-## 🧰 Tech Stack
-
-| Technology | Purpose |
-|---|---|
-| Python | Backend programming |
-| Flask | Web framework |
-| HTML5 | Page structure |
-| CSS3 | Styling and responsive layout |
-| JavaScript | Frontend functionality |
-| CesiumJS | 3D globe and satellite imagery |
-| Leaflet | Interactive street maps |
-| OpenStreetMap | Map data |
-| Chart.js | Data visualization |
-| Open-Meteo | Weather, forecast and air-quality data |
-| Photon | Reverse geocoding |
-
-## 📁 Project Structure
-
-```text
-EarthPulse/
-│
-├── app.py
-├── requirements.txt
-├── README.md
-├── .gitignore
-│
-├── templates/
-│   └── index.html
-│
-└── static/
-    ├── style.css
-    └── app.js
-```
-
-## 🚀 Installation and Setup
-
-### 1. Clone the Repository
-
-```bash
-git clone https://github.com/YOUR-USERNAME/earthpulse-live-environment-monitor.git
-```
-
-### 2. Navigate to the Project Folder
-
-```bash
-cd earthpulse-live-environment-monitor
-```
-
-### 3. Create a Virtual Environment
-
-```bash
-python -m venv venv
-```
-
-### 4. Activate the Virtual Environment
-
-For Windows PowerShell:
-
-```powershell
-.\venv\Scripts\Activate.ps1
-```
-
-### 5. Install Dependencies
-
-```bash
-pip install -r requirements.txt
-```
-
-### 6. Run the Application
-
-```bash
-python app.py
-```
-
-### 7. Open in Browser
-
-Visit:
-
-```text
-http://127.0.0.1:5000/
-```
-
-## 🖥️ How to Use
-
-1. Launch the EarthPulse application.
-2. Enter a city name in the search box.
-3. Click the Explore button.
-4. Watch the 3D globe zoom towards the selected location.
-5. Explore weather conditions and air-quality information.
-6. View pollution analytics and the 7-day forecast.
-7. Use the interactive street map to explore locations.
-8. Click another point on the globe or map to view its environmental data.
-
-## 📊 Environmental Data
-
-EarthPulse uses external data services to retrieve environmental information.
-
-The displayed values may vary depending on location, data availability, and provider updates.
-
-The European AQI is an air-quality index and is not identical to every country's national AQI system.
-
-## 🖼️ Screenshots
-
-Add screenshots of your application inside a folder named `screenshots`.
-
-Example:
-
-```markdown
-![EarthPulse Dashboard](screenshots/dashboard.png)
-
-![Satellite Globe](screenshots/satellite-globe.png)
-
-![Pollution Analytics](screenshots/pollution-analytics.png)
-```
-
-## 🌐 Data Sources and Attribution
-
-- [Open-Meteo](https://open-meteo.com/) – Weather, forecast and air-quality data.
-- [Esri World Imagery](https://www.arcgis.com/) – Satellite imagery.
-- [OpenStreetMap](https://www.openstreetmap.org/) – Street-map data.
-- [Photon](https://photon.komoot.io/) – Reverse geocoding.
-- [CesiumJS](https://cesium.com/platform/cesiumjs/) – 3D globe engine.
-- [Leaflet](https://leafletjs.com/) – Interactive maps.
-- [Chart.js](https://www.chartjs.org/) – Data visualization.
-
-Please review third-party provider terms, attribution requirements and usage limits before deploying the project publicly.
-
-**Note:** Satellite imagery is not necessarily live. Its resolution and capture date depend on the imagery provider and location.
-
-## 🔮 Future Improvements
-
-- Add historical environmental data.
-- Introduce more environmental indicators.
-- Add saved locations and location comparisons.
-- Improve map interactions and visualization.
-- Add more detailed environmental insights.
-- Deploy the application online.
-
-## 👨‍💻 About
-
-EarthPulse is a learning and portfolio project developed to explore Python, web development, API integration, interactive mapping, and environmental data visualization.
+EarthPulse is a dark-themed environmental intelligence web application built with **Python Flask**, **CesiumJS**, **Leaflet**, and **Chart.js**. Explore live weather, European & US air quality, pollutant guidelines, forecasts, historical trends, threshold alerts, multi-city comparisons, and exportable environmental reports across an interactive 3D Earth.
 
 ---
 
-⭐ If you find this project interesting, consider giving the repository a star!
+## Features
+
+- **Interactive 3D Earth & 2D Dark Map**
+  - CesiumJS 3D satellite globe with live color-coded AQI pins, smooth fly-to navigation, optional solar day/night terminator, and click-anywhere inspection.
+  - Seamless switcher to a 2D Leaflet map with **Esri World Imagery** (Satellite) and **Esri World Dark Gray Canvas** (Dark Map) — zero API keys required.
+  - Live **RainViewer** precipitation radar overlay with UTC timestamp pill.
+- **Smart Location Search**
+  - Debounced autocomplete powered by the backend-proxied Open-Meteo Geocoding API, keyboard navigation, quick-jump city chips, geolocation ("My Location"), and saved favorites (`localStorage`).
+- **Compact Environmental Overview**
+  - Floating dark-glass location panel on the globe plus a streamlined 5-cell overview strip displaying live temperature, condition, EU/US AQI toggle, humidity, wind, and composite **Health Index** (with methodology breakdown modal).
+- **Forecast & Analytics**
+  - 7-day daily weather forecast with highs/lows, precipitation probability, and peak UV.
+  - **Hourly Weather Trend** (next 48h: Temperature / Rain % / Wind).
+  - **Air Quality Trend** (past 24h + next 48h: EU AQI / PM2.5 / PM10 / O₃ with WHO/EEA threshold lines).
+  - **Pollutant Comparison** vs. WHO 2021 short-term guideline limits (`PM2.5`, `PM10`, `NO₂`, `SO₂`, `CO`, `O₃`).
+  - **Historical Comparison** backed strictly by real data: Open-Meteo **ERA5 Archive** (14-day daily min/max temperature) and past 7-day daily mean AQI/PM2.5.
+  - Detailed atmospheric strip (pressure, cloud cover, UV index, wind gusts).
+- **Environmental Insights & Threshold Alerts**
+  - Plain-language interpretations grounded in live measurements and 7-day forecast trends relative to EEA and WHO 2021 benchmarks.
+  - Alerts clearly labeled as **Live** or **Forecast**, showing the measured value, threshold, and timestamp.
+- **Side-by-Side City Comparison**
+  - Compare 2–4 cities simultaneously via cache-first batched backend requests, rendered in both a best-value highlighted table and a grouped Chart.js bar chart.
+- **Global Location Explorer**
+  - Live feed of 12 curated reference cities with AQI filtering and multi-criteria sorting.
+- **Exportable Environmental Report**
+  - Clean modal summary with downloadable **CSV**, **JSON**, **Markdown**, and print-ready **PDF** export.
+
+---
+
+## Project Structure
+
+```text
+EarthPulse/
+├── app.py                   # Flask server, API routes, validation, batching & reports
+├── services/
+│   ├── __init__.py
+│   ├── cache.py             # Bounded LRU+TTL cache, single-flight coalescing & cooldowns
+│   └── intelligence.py      # Health index, EEA/WHO classification, insights & alerts
+├── templates/
+│   └── index.html           # Dark, globe-first semantic HTML layout
+├── static/
+│   ├── style.css            # Midnight-navy dark design system & responsive rules
+│   └── js/
+│       ├── api.js           # Resilient fetch client with timeouts & retries
+│       ├── constants.js     # Weather codes, dark-calibrated SVG icons & AQI scales
+│       ├── charts.js        # Chart.js 4.4.8 dark-theme charts
+│       ├── globe.js         # CesiumJS 3D globe + Leaflet 2D map controller
+│       └── main.js          # Application state & UI orchestration
+├── requirements.txt
+└── README.md
+```
+
+---
+
+## Setup & Run Locally
+
+### 1. Create and activate a virtual environment (recommended)
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+### 2. Install dependencies
+
+```powershell
+pip install -r requirements.txt
+```
+
+### 3. Start the Flask server
+
+```powershell
+python app.py
+```
+
+### 4. Open in your browser
+
+Visit **[http://127.0.0.1:5000/](http://127.0.0.1:5000/)**
+
+---
+
+## Backend API Routes
+
+All upstream API calls run through Flask with bounded LRU+TTL caching, single-flight request deduplication, transient socket retry handling (`Connection: close`), stale-cache fallback, and rate-limit cooldowns. No API keys are exposed in frontend JavaScript.
+
+| Route | Purpose |
+|---|---|
+| `GET /` | Serves the EarthPulse web application |
+| `GET /api/health` | Service status, uptime, cache stats, and active cooldowns |
+| `GET /api/environment?lat=&lon=` | Live weather, 7-day forecast, 48h hourly data, air quality, health score, insights & alerts |
+| `GET /api/search?q=&count=` | Cached Open-Meteo geocoding search |
+| `GET /api/reverse?lat=&lon=` | Cached Photon reverse geocoding with coordinates fallback |
+| `GET /api/history?lat=&lon=&days=` | Real ERA5 historical daily weather (7–30 days) + past 7-day daily mean air quality |
+| `GET /api/featured` | Batched live weather & AQI for 12 global reference cities |
+| `GET /api/compare?locations=lat,lon\|lat,lon` | Cache-first batched comparison for 2–4 locations |
+| `GET /api/radar` | RainViewer live precipitation radar frame metadata |
+| `GET /api/report?lat=&lon=&name=&format=` | Export environmental report as `json`, `csv`, or `markdown` |
+
+---
+
+## Data Providers & Attribution
+
+- [Open-Meteo](https://open-meteo.com/) — Weather forecast, ERA5 historical archive, geocoding, and CAMS air quality data.
+- [Photon (Komoot)](https://photon.komoot.io/) — Reverse geocoding.
+- [RainViewer](https://www.rainviewer.com/) — Live precipitation radar tiles.
+- [Esri](https://www.arcgis.com/) — World Imagery satellite & World Dark Gray Canvas basemaps.
+- [CesiumJS](https://cesium.com/platform/cesiumjs/) — 3D globe rendering engine.
+- [Leaflet](https://leafletjs.com/) — Interactive 2D mapping.
+- [Chart.js](https://www.chartjs.org/) — Data visualization.
+
+*Note: All environmental figures are retrieved live from upstream APIs with zero fabricated data. Satellite imagery capture dates vary by provider and region.*

@@ -83,9 +83,9 @@ export function createEarthController({ onSelectLocation, onHoverCoords }) {
 
       cesiumDarkLayer = globeViewer.imageryLayers.addImageryProvider(
         new Cesium.UrlTemplateImageryProvider({
-          url: "https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png",
-          credit: "© OpenStreetMap © CARTO",
-          maximumLevel: 19,
+          url: "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+          credit: "Basemap © Esri",
+          maximumLevel: 16,
         })
       );
       cesiumDarkLayer.show = false;
@@ -133,9 +133,9 @@ export function createEarthController({ onSelectLocation, onHoverCoords }) {
     try {
       streetMap = L.map(el, { zoomControl: false, worldCopyJump: true }).setView([20, 10], 2);
 
-      leafletDarkLayer = L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
-        maxZoom: 19,
-        attribution: "&copy; OpenStreetMap &copy; CARTO",
+      leafletDarkLayer = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
+        maxZoom: 16,
+        attribution: "Basemap &copy; Esri",
       });
       leafletSatLayer = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
         maxZoom: 19,

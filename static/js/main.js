@@ -411,8 +411,10 @@ async function loadLocation(lat, lon, explicitName = null, { fly = true } = {}) 
   } catch (err) {
     if (seq !== state.requestSeq) return;
     showNotice(err.message || "Environmental data is temporarily unavailable. Please try again.");
-    setText("weatherDescription", "Data unavailable");
-    setText("popoverAqiLabel", "Unavailable");
+    if (!state.envData) {
+      setText("weatherDescription", "Data unavailable");
+      setText("popoverAqiLabel", "Unavailable");
+    }
   } finally {
     if (seq === state.requestSeq) setLoadingState(false);
   }
@@ -1076,6 +1078,14 @@ function bindEvents() {
       mobileNav.hidden = true;
       mobileBtn?.setAttribute("aria-expanded", "false");
     });
+  });
+
+  const desktopMq = window.matchMedia("(min-width: 861px)");
+  desktopMq.addEventListener("change", (evt) => {
+    if (evt.matches && mobileNav && !mobileNav.hidden) {
+      mobileNav.hidden = true;
+      mobileBtn?.setAttribute("aria-expanded", "false");
+    }
   });
 
   const navLinks = Array.from(document.querySelectorAll(".nav-link"));
