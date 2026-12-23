@@ -306,10 +306,16 @@ button { cursor: pointer; }
   gap: 10px;
   flex-shrink: 0;
 }
+.brand-mark {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+}
 .brand-mark svg {
   display: block;
   width: 28px;
-  height: 28px;
+height: 28px;
 }
 .brand-text {
   font-family: var(--font-display);
