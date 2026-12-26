@@ -330,7 +330,16 @@ def _fetch_batch_into_cache(api_name, url, coords, extra_params, cache):
                     wait_s = int(retry_after)
                 except (TypeError, ValueError):
                     wait_s = None
-                cooldowns.set_cooldown(api_name, wait_s)
+                applied = cooldowns.set_cooldown(api_name, wait_s)
+                print(f"[{api_name}] batch 429 rate-limited; cooldown {applied}s")
+                # Fall back to stale cache immediately after rate limit
+                for lat, lon in coords:
+                    key = _coord_key(lat, lon)
+                    stale, s_hit, s_fetched = cache.get(key, allow_stale=True)
+                    if s_hit and stale is not None:
+                        results[key] = stale
+                        meta[key] = {"cached": True, "stale": True, "fetched_at": s_fetched}
+                raise APIError(f"{api_name} service is rate-limited. Please retry in ~{cooldowns.remaining_seconds(api_name)}s.", 429)
             else:
                 resp.raise_for_status()
                 raw = resp.json()
@@ -341,7 +350,7 @@ def _fetch_batch_into_cache(api_name, url, coords, extra_params, cache):
                         cache.set(key, raw_list[idx], fetched_at=now_iso)
                         results[key] = raw_list[idx]
                         meta[key] = {"cached": False, "stale": False, "fetched_at": now_iso}
-        except (requests.RequestException, ValueError) as exc:
+        except (requests.RequestException, ValueError, APIError) as exc:
             print(f"[{api_name}] batch error: {exc}")
 
     # Fall back to stale cache entries for any still-missing coordinate
@@ -759,7 +768,7 @@ def featured_stations():
             timeout=18,
         )
         air_list = a_raw if isinstance(a_raw, list) else [a_raw]
-        cached_flag = cached_flag and a_cached
+        cached_flag = cached_flag or a_cached
     except APIError as err:
         errors["air_quality"] = err.message
 
